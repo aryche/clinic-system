@@ -1,0 +1,3591 @@
+import React, { useState, useEffect } from 'react';
+import { Search, Calendar, Users, FileText, Activity, Plus, Download, BarChart3, UserPlus, ClipboardList, X, Save } from 'lucide-react';
+
+const ClinicManagementApp = () => {
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [clinicData, setClinicData] = useState([]);
+  const [hostData, setHostData] = useState([]);
+  const [referralData, setReferralData] = useState([]);
+  const [incidentData, setIncidentData] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [showPatientForm, setShowPatientForm] = useState(false);
+  const [showVisitForm, setShowVisitForm] = useState(false);
+  const [showIncidentForm, setShowIncidentForm] = useState(false);
+  const [autoFillMessage, setAutoFillMessage] = useState('');
+  const [chronicDiseaseData, setChronicDiseaseData] = useState([]);
+  const [showChronicForm, setShowChronicForm] = useState(false);
+  const [selectedChronicPatient, setSelectedChronicPatient] = useState(null);
+  const [showVitalsForm, setShowVitalsForm] = useState(false);
+  const [showMedicationForm, setShowMedicationForm] = useState(false);
+  const [showLabForm, setShowLabForm] = useState(false);
+  
+  const [chronicForm, setChronicForm] = useState({
+    patientId: '',
+    patientName: '',
+    patientType: 'HOST',
+    conditions: [],
+    newCondition: '',
+    diagnosisDate: new Date().toISOString().split('T')[0],
+    vitals: [],
+    medications: [],
+    labResults: [],
+    bpThreshold: '140/90',
+    bloodSugarThreshold: '200',
+    weightThreshold: '',
+    nextFollowUp: '',
+    lastVisit: '',
+    checkupNotes: '',
+    smokingStatus: 'NON_SMOKER',
+    alcoholStatus: 'NON_DRINKER',
+    exerciseHabits: '',
+    dietRestrictions: '',
+    familyHistory: ''
+  });
+
+  const [vitalForm, setVitalForm] = useState({
+    date: new Date().toISOString().split('T')[0],
+    bloodPressure: '',
+    heartRate: '',
+    temperature: '',
+    spo2: '',
+    painScore: '',
+    weight: '',
+    bloodSugar: '',
+    bmi: '',
+    other: ''
+  });
+
+  const [medicationForm, setMedicationForm] = useState({
+    name: '',
+    dose: '',
+    frequency: '',
+    lastPrescription: new Date().toISOString().split('T')[0]
+  });
+
+  const [labForm, setLabForm] = useState({
+    date: new Date().toISOString().split('T')[0],
+    testName: '',
+    result: '',
+    unit: '',
+    referenceRange: ''
+  });
+  
+  const [idCounters, setIdCounters] = useState({
+    GUEST: 1,
+    PROJECT: 1,
+    CASUAL: 1,
+    OTHERS: 1
+  });
+
+  const [patientForm, setPatientForm] = useState({
+    type: 'HOST',
+    hostId: '',
+    idPassport: '',
+    patientName: '',
+    nationality: '',
+    age: '',
+    sex: 'Male',
+    dob: '',
+    department: '',
+    position: '',
+    villa: '',
+    connection: ''
+  });
+
+  const [visitForm, setVisitForm] = useState({
+    date: new Date().toISOString().split('T')[0],
+    type: 'HOST',
+    hostId: '',
+    idPassport: '',
+    patientName: '',
+    team: '',
+    nationality: '',
+    age: '',
+    sex: 'Male',
+    complaints: '',
+    bloodPressure: '',
+    heartRate: '',
+    temperature: '',
+    spo2: '',
+    painScore: '',
+    weight: '',
+    bloodSugar: '',
+    assessment: '',
+    system: '',
+    diagnosis: '',
+    treatment: '',
+    sickLeave: '',
+    referral: '',
+    priority: 'ROUTINE',
+    location: 'CLINIC',
+    timing: 'OFFICE_HOURS',
+    remarks: '',
+    seenBy: '',
+    isIncident: false,
+    incidentType: 'OCCUPATIONAL_INJURY',
+    incidentTime: new Date().toTimeString().slice(0, 5),
+    incidentLocation: '',
+    incidentDescription: '',
+    severity: 'MINOR',
+    bodyPartAffected: '',
+    injuryType: '',
+    activityAtTime: '',
+    disposition: 'Returned to Villa/Room',
+    photosTaken: false,
+    witnesses: '',
+    actionTaken: '',
+    followUpRequired: false,
+    followUpNotes: ''
+  });
+
+  const [incidentForm, setIncidentForm] = useState({
+    date: new Date().toISOString().split('T')[0],
+    time: new Date().toTimeString().slice(0, 5),
+    patientId: '',
+    patientName: '',
+    department: '',
+    incidentType: 'OCCUPATIONAL_INJURY',
+    location: '',
+    description: '',
+    severity: 'MINOR',
+    witnesses: '',
+    actionTaken: '',
+    reportedBy: '',
+    followUpRequired: false,
+    followUpNotes: ''
+  });
+
+  const patientTypes = ['HOST', 'GUEST', 'PROJECT', 'CASUAL', 'OTHERS'];
+  const teams = ['ENGINEERING', 'LIFE', 'F&B PRODUCTION', 'F&B SERVICE', 'HOUSEKEEPING', 'RESERVATIONS', 'WTW', 'FINANCE', 'HR & LD'];
+  const systems = [
+    'HEADACHES', 'RASHES', 'SPLINTER / FOREIGN BODY', 'ALLERGIES', 
+    'CARDIOVASCULAR', 'CHRONIC CONDITIONS', 'DENTAL', 'DERMATOLOGY', 
+    'EMERGENCY', 'RESPIRATORY', 'GASTROINTESTINAL', 'MUSCULOSKELETAL',
+    'NEUROLOGICAL', 'ENT', 'OPHTHALMOLOGY', 'PSYCHOLOGICAL', 
+    'OCCUPATIONAL INJURY/INCIDENT', 'ROUTINE CHECK-UP', 'OTHERS'
+  ];
+  const referralOptions = ["MALE'", 'EYDHAFUSHI', 'ABROAD', 'SPECIALIST'];
+  const incidentTypes = [
+    'OCCUPATIONAL_INJURY', 'SLIP_TRIP_FALL', 'VEHICLE_ACCIDENT', 
+    'EQUIPMENT_MALFUNCTION', 'CHEMICAL_EXPOSURE', 'HEAT_STROKE',
+    'DROWNING_NEAR_DROWNING', 'VIOLENCE_ASSAULT', 'FIRE', 'OTHER'
+  ];
+  const commonConditions = [
+    'HYPERTENSION', 'DIABETES TYPE 2', 'DIABETES TYPE 1', 'ASTHMA', 
+    'COPD', 'HEART DISEASE', 'KIDNEY DISEASE', 'THYROID DISORDER',
+    'ARTHRITIS', 'HIGH CHOLESTEROL', 'EPILEPSY', 'DEPRESSION', 'ANXIETY'
+  ];
+  const smokingStatuses = ['NON_SMOKER', 'FORMER_SMOKER', 'CURRENT_SMOKER'];
+  const alcoholStatuses = ['NON_DRINKER', 'OCCASIONAL', 'MODERATE', 'HEAVY'];
+  const commonLabTests = [
+    'HbA1c', 'Fasting Blood Sugar', 'Random Blood Sugar', 
+    'Total Cholesterol', 'LDL Cholesterol', 'HDL Cholesterol', 'Triglycerides',
+    'Creatinine', 'eGFR', 'BUN', 'Uric Acid',
+    'ALT/SGPT', 'AST/SGOT', 'ALP', 'Bilirubin',
+    'TSH', 'T3', 'T4',
+    'Hemoglobin', 'WBC', 'Platelet Count', 'ESR',
+    'Sodium', 'Potassium', 'Calcium',
+    'Vitamin D', 'Vitamin B12', 'Iron', 'Ferritin',
+    'PSA', 'CEA', 'CA 19-9',
+    'Urine Microalbumin', 'Urine Routine'
+  ];
+  const bodyParts = ['Head', 'Eye', 'Ear', 'Nose', 'Mouth', 'Neck', 'Chest', 'Back', 'Abdomen', 'Arm', 'Elbow', 'Hand', 'Finger', 'Leg', 'Knee', 'Ankle', 'Foot', 'Toe', 'Multiple Areas'];
+  const injuryTypes = ['Cut/Laceration', 'Bruise/Contusion', 'Sprain/Strain', 'Fracture', 'Burn', 'Sting/Bite', 'Foreign Body (Splinter)', 'Abrasion/Scrape', 'Puncture', 'Dislocation', 'Allergic Reaction', 'Rash'];
+  const activities = ['Swimming', 'Walking', 'Running', 'Working', 'Sports/Recreation', 'Water Sports', 'Diving/Snorkeling', 'Eating/Drinking', 'Sleeping/Resting', 'Cleaning', 'Cooking', 'Lifting/Carrying', 'Using Equipment'];
+  const outcomes = ['Returned to Villa/Room', 'Returned to Work', 'Referred to Hospital', 'Admitted to Hospital', 'No Treatment Needed', 'Follow-up Required'];
+
+  useEffect(() => {
+    loadSampleData();
+  }, []);
+
+  const loadSampleData = () => {
+    setHostData([
+      { 'ID No.': '0001', 'Type': 'HOST', 'Employee Name': 'John Doe', 'Department': 'Engineering', 'Nationality': 'Maldives', 'Age': 35, 'Gender': 'Male' },
+      { 'ID No.': 'G-0001', 'Type': 'GUEST', 'Employee Name': 'Sarah Smith', 'Department': 'Villa 105', 'Nationality': 'USA', 'Age': 28, 'Gender': 'Female' },
+      { 'ID No.': 'P-0001', 'Type': 'PROJECT', 'Employee Name': 'Ahmed Hassan', 'Department': 'PROJECT', 'Nationality': 'Egypt', 'Age': 42, 'Gender': 'Male' }
+    ]);
+    setClinicData([]);
+    setReferralData([]);
+    setIncidentData([]);
+    setIdCounters({
+      GUEST: 2,
+      PROJECT: 2,
+      CASUAL: 1,
+      OTHERS: 1
+    });
+  };
+
+  const generatePatientId = (type) => {
+    const prefix = {
+      'GUEST': 'G',
+      'PROJECT': 'P',
+      'CASUAL': 'C',
+      'OTHERS': 'O'
+    };
+    
+    const counter = idCounters[type];
+    const paddedCounter = counter.toString().padStart(4, '0');
+    return `${prefix[type]}-${paddedCounter}`;
+  };
+
+  const handlePatientFormChange = (field, value) => {
+    if (field === 'type') {
+      const newId = value === 'HOST' ? '' : generatePatientId(value);
+      setPatientForm(prev => ({
+        ...prev,
+        type: value,
+        hostId: newId,
+        department: '',
+        position: '',
+        villa: '',
+        connection: ''
+      }));
+    } else if (field === 'dob') {
+      const birthDate = new Date(value);
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const monthDiff = today.getMonth() - birthDate.getMonth();
+      
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+      }
+      
+      setPatientForm(prev => ({ ...prev, dob: value, age: age > 0 ? age : '' }));
+    } else {
+      setPatientForm(prev => ({ ...prev, [field]: value }));
+    }
+  };
+
+  const handleVisitFormChange = (field, value) => {
+    if (field === 'type') {
+      if (value === 'GUEST' || value === 'OTHERS') {
+        setVisitForm(prev => ({ ...prev, type: value, team: '' }));
+      } else if (value === 'PROJECT') {
+        setVisitForm(prev => ({ ...prev, type: value, team: 'PROJECT' }));
+      } else {
+        setVisitForm(prev => ({ ...prev, type: value }));
+      }
+    } else {
+      setVisitForm(prev => ({ ...prev, [field]: value }));
+    }
+  };
+
+  const handleIncidentFormChange = (field, value) => {
+    setIncidentForm(prev => ({ ...prev, [field]: value }));
+  };
+
+  const registerPatient = () => {
+    const newPatient = {
+      'ID No.': patientForm.hostId,
+      'Employee Name': patientForm.patientName,
+      'Type': patientForm.type,
+      'Department': patientForm.type === 'HOST' || patientForm.type === 'CASUAL' ? patientForm.department : 
+                    patientForm.type === 'PROJECT' ? 'PROJECT' :
+                    patientForm.type === 'GUEST' ? patientForm.villa :
+                    patientForm.connection,
+      'Position': patientForm.position,
+      'Nationality': patientForm.nationality,
+      'National ID No': patientForm.idPassport,
+      'Passport No': patientForm.idPassport,
+      'DOB': patientForm.dob,
+      'Age': patientForm.age,
+      'Gender': patientForm.sex
+    };
+
+    setHostData([...hostData, newPatient]);
+    
+    if (patientForm.type !== 'HOST') {
+      setIdCounters(prev => ({
+        ...prev,
+        [patientForm.type]: prev[patientForm.type] + 1
+      }));
+    }
+    
+    setShowPatientForm(false);
+    setPatientForm({
+      type: 'HOST',
+      hostId: '',
+      idPassport: '',
+      patientName: '',
+      nationality: '',
+      age: '',
+      sex: 'Male',
+      dob: '',
+      department: '',
+      position: '',
+      villa: '',
+      connection: ''
+    });
+    alert('Patient registered successfully!');
+  };
+
+  const autofillFromHostId = (patientId) => {
+    const patient = hostData.find(h => h['ID No.'] === patientId);
+    if (patient) {
+      const patientType = patient['Type'] || 'HOST';
+      setVisitForm(prev => ({
+        ...prev,
+        hostId: patientId,
+        type: patientType,
+        idPassport: patient['Passport No'] || patient['National ID No'] || '',
+        patientName: patient['Employee Name'] || '',
+        nationality: patient['Nationality'] || '',
+        age: patient['Age'] || '',
+        sex: patient['Gender'] || 'Male',
+        team: patientType === 'PROJECT' ? 'PROJECT' : (patient['Department'] || '')
+      }));
+      
+      const typeLabel = patientType === 'HOST' ? 'Host' : 
+                       patientType === 'GUEST' ? 'Guest' : 
+                       patientType === 'PROJECT' ? 'Project Patient' :
+                       patientType === 'CASUAL' ? 'Casual Worker' : 'Patient';
+      
+      // Check if patient is in chronic registry
+      const chronicPatient = chronicDiseaseData.find(p => p.patientId === patientId);
+      let message = `✓ ${typeLabel} data loaded: ${patient['Employee Name']}`;
+      
+      if (chronicPatient) {
+        message += '\n📋 In Chronic Registry - vitals will auto-update!';
+        if (chronicPatient.vitals.length > 0) {
+          const lastVital = chronicPatient.vitals[chronicPatient.vitals.length - 1];
+          const vitalParts = [];
+          if (lastVital.bloodPressure) vitalParts.push(`BP ${lastVital.bloodPressure}`);
+          if (lastVital.bloodSugar) vitalParts.push(`Sugar ${lastVital.bloodSugar}`);
+          if (lastVital.heartRate) vitalParts.push(`HR ${lastVital.heartRate}`);
+          if (vitalParts.length > 0) {
+            message += `\nLast: ${vitalParts.join(', ')}`;
+          }
+        }
+      }
+      
+      setAutoFillMessage(message);
+      
+      setTimeout(() => setAutoFillMessage(''), 5000);
+    } else if (patientId.length > 0) {
+      setAutoFillMessage('');
+    }
+  };
+
+  const autofillIncidentFromPatientId = (patientId) => {
+    const patient = hostData.find(h => h['ID No.'] === patientId);
+    if (patient) {
+      setIncidentForm(prev => ({
+        ...prev,
+        patientId: patientId,
+        patientName: patient['Employee Name'] || '',
+        department: patient['Department'] || ''
+      }));
+    }
+  };
+
+  const addVisitRecord = () => {
+    const newVisit = {
+      'HOST ID': visitForm.hostId,
+      'DATE': new Date(visitForm.date),
+      'TYPE ': visitForm.type,
+      'ID/PP NO': visitForm.idPassport,
+      'PATIENT NAME': visitForm.patientName,
+      'TEAM': visitForm.team,
+      'NATIONALITY': visitForm.nationality,
+      'AGE': visitForm.age,
+      'SEX': visitForm.sex,
+      'COMPLAINTS': visitForm.complaints,
+      'ASSESSMENT': visitForm.assessment,
+      'SYSTEM': visitForm.system,
+      'DIAGNOSIS': visitForm.diagnosis,
+      'TREATMENT': visitForm.treatment,
+      'SICK LEAVE - DAYS': visitForm.sickLeave,
+      'REFERRAL': visitForm.referral,
+      'PRIORITY': visitForm.priority,
+      'LOCATION': visitForm.location,
+      'TIMING': visitForm.timing,
+      'REMARKS': visitForm.remarks,
+      'S/B': visitForm.seenBy,
+      'IS_INCIDENT': visitForm.isIncident,
+      'BP': visitForm.bloodPressure,
+      'BLOOD_SUGAR': visitForm.bloodSugar,
+      'WEIGHT': visitForm.weight
+    };
+
+    setClinicData([newVisit, ...clinicData]);
+    
+    // Auto-sync to Chronic Disease Registry
+    const chronicPatient = chronicDiseaseData.find(p => p.patientId === visitForm.hostId);
+    if (chronicPatient) {
+      const updatedChronicData = chronicDiseaseData.map(patient => {
+        if (patient.patientId === visitForm.hostId) {
+          const updatedPatient = { ...patient };
+          
+          // Update last visit date
+          updatedPatient.lastVisit = visitForm.date;
+          
+          // Add vitals if provided
+          if (visitForm.bloodPressure || visitForm.bloodSugar || visitForm.weight || visitForm.heartRate || visitForm.temperature || visitForm.spo2) {
+            const newVital = {
+              date: visitForm.date,
+              bloodPressure: visitForm.bloodPressure,
+              heartRate: visitForm.heartRate,
+              temperature: visitForm.temperature,
+              spo2: visitForm.spo2,
+              painScore: visitForm.painScore,
+              weight: visitForm.weight,
+              bloodSugar: visitForm.bloodSugar,
+              bmi: '',
+              other: '',
+              recordedAt: new Date()
+            };
+            updatedPatient.vitals = [...updatedPatient.vitals, newVital];
+          }
+          
+          // Update checkup notes
+          if (visitForm.diagnosis || visitForm.treatment) {
+            updatedPatient.checkupNotes = `${new Date(visitForm.date).toLocaleDateString()} - ${visitForm.diagnosis}\nTreatment: ${visitForm.treatment}`;
+          }
+          
+          return updatedPatient;
+        }
+        return patient;
+      });
+      
+      setChronicDiseaseData(updatedChronicData);
+    }
+    
+    if (visitForm.isIncident) {
+      const newIncident = {
+        'DATE': new Date(visitForm.date),
+        'TIME': visitForm.incidentTime,
+        'PATIENT_ID': visitForm.hostId,
+        'PATIENT_NAME': visitForm.patientName,
+        'DEPARTMENT': visitForm.team,
+        'INCIDENT_TYPE': visitForm.incidentType,
+        'LOCATION': visitForm.incidentLocation || visitForm.location,
+        'DESCRIPTION': visitForm.incidentDescription || visitForm.complaints,
+        'SEVERITY': visitForm.severity,
+        'BODY_PART': visitForm.bodyPartAffected,
+        'INJURY_TYPE': visitForm.injuryType,
+        'ACTIVITY': visitForm.activityAtTime,
+        'OUTCOME': visitForm.disposition,
+        'PHOTOS_TAKEN': visitForm.photosTaken,
+        'WITNESSES': visitForm.witnesses,
+        'ACTION_TAKEN': visitForm.actionTaken || visitForm.treatment,
+        'REPORTED_BY': visitForm.seenBy,
+        'FOLLOW_UP_REQUIRED': visitForm.followUpRequired,
+        'FOLLOW_UP_NOTES': visitForm.followUpNotes,
+        'LINKED_VISIT': true
+      };
+      setIncidentData([newIncident, ...incidentData]);
+    }
+    
+    if (visitForm.referral && visitForm.referral !== '') {
+      const newReferral = {
+        'DATE': new Date(visitForm.date),
+        'TYPE': visitForm.type,
+        'ID/PP': visitForm.idPassport,
+        'PATIENT NAME': visitForm.patientName,
+        'TEAM': visitForm.team,
+        'NATIONALITY': visitForm.nationality,
+        'AGE': visitForm.age,
+        'SEX': visitForm.sex,
+        'DIAGNOSIS': visitForm.diagnosis,
+        'REFERRAL TO': visitForm.referral,
+        'FLAGS': visitForm.priority
+      };
+      setReferralData([newReferral, ...referralData]);
+    }
+
+    setShowVisitForm(false);
+    resetVisitForm();
+    
+    let message = 'Visit record added successfully!';
+    if (chronicPatient) {
+      message += '\n✓ Chronic Registry updated automatically!';
+    }
+    if (visitForm.isIncident) {
+      message += '\n✓ Incident report created!';
+    }
+    
+    alert(message);
+  };
+
+  const addIncidentRecord = () => {
+    const newIncident = {
+      'DATE': new Date(incidentForm.date),
+      'TIME': incidentForm.time,
+      'PATIENT_ID': incidentForm.patientId,
+      'PATIENT_NAME': incidentForm.patientName,
+      'DEPARTMENT': incidentForm.department,
+      'INCIDENT_TYPE': incidentForm.incidentType,
+      'LOCATION': incidentForm.location,
+      'DESCRIPTION': incidentForm.description,
+      'SEVERITY': incidentForm.severity,
+      'WITNESSES': incidentForm.witnesses,
+      'ACTION_TAKEN': incidentForm.actionTaken,
+      'REPORTED_BY': incidentForm.reportedBy,
+      'FOLLOW_UP_REQUIRED': incidentForm.followUpRequired,
+      'FOLLOW_UP_NOTES': incidentForm.followUpNotes
+    };
+
+    setIncidentData([newIncident, ...incidentData]);
+    setShowIncidentForm(false);
+    resetIncidentForm();
+    alert('Incident report created successfully!');
+  };
+
+  const resetVisitForm = () => {
+    setVisitForm({
+      date: new Date().toISOString().split('T')[0],
+      type: 'HOST',
+      hostId: '',
+      idPassport: '',
+      patientName: '',
+      team: '',
+      nationality: '',
+      age: '',
+      sex: 'Male',
+      complaints: '',
+      bloodPressure: '',
+      heartRate: '',
+      temperature: '',
+      spo2: '',
+      painScore: '',
+      weight: '',
+      bloodSugar: '',
+      assessment: '',
+      system: '',
+      diagnosis: '',
+      treatment: '',
+      sickLeave: '',
+      referral: '',
+      priority: 'ROUTINE',
+      location: 'CLINIC',
+      timing: 'OFFICE_HOURS',
+      remarks: '',
+      seenBy: '',
+      isIncident: false,
+      incidentType: 'OCCUPATIONAL_INJURY',
+      incidentTime: new Date().toTimeString().slice(0, 5),
+      incidentLocation: '',
+      incidentDescription: '',
+      severity: 'MINOR',
+      bodyPartAffected: '',
+      injuryType: '',
+      activityAtTime: '',
+      disposition: 'Returned to Villa/Room',
+      photosTaken: false,
+      witnesses: '',
+      actionTaken: '',
+      followUpRequired: false,
+      followUpNotes: ''
+    });
+    setAutoFillMessage('');
+  };
+
+  const resetIncidentForm = () => {
+    setIncidentForm({
+      date: new Date().toISOString().split('T')[0],
+      time: new Date().toTimeString().slice(0, 5),
+      patientId: '',
+      patientName: '',
+      department: '',
+      incidentType: 'OCCUPATIONAL_INJURY',
+      location: '',
+      description: '',
+      severity: 'MINOR',
+      witnesses: '',
+      actionTaken: '',
+      reportedBy: '',
+      followUpRequired: false,
+      followUpNotes: ''
+    });
+  };
+
+  const addToChronicRegistry = () => {
+    const patient = hostData.find(h => h['ID No.'] === chronicForm.patientId);
+    if (!patient) {
+      alert('Patient not found!');
+      return;
+    }
+
+    const newChronicPatient = {
+      patientId: chronicForm.patientId,
+      patientName: patient['Employee Name'],
+      patientType: patient['Type'],
+      department: patient['Department'],
+      nationality: patient['Nationality'],
+      age: patient['Age'],
+      sex: patient['Gender'],
+      conditions: chronicForm.conditions,
+      vitals: [],
+      medications: [],
+      labResults: [],
+      bpThreshold: chronicForm.bpThreshold,
+      bloodSugarThreshold: chronicForm.bloodSugarThreshold,
+      weightThreshold: chronicForm.weightThreshold,
+      nextFollowUp: chronicForm.nextFollowUp,
+      lastVisit: chronicForm.lastVisit,
+      checkupNotes: chronicForm.checkupNotes,
+      smokingStatus: chronicForm.smokingStatus,
+      alcoholStatus: chronicForm.alcoholStatus,
+      exerciseHabits: chronicForm.exerciseHabits,
+      dietRestrictions: chronicForm.dietRestrictions,
+      familyHistory: chronicForm.familyHistory,
+      dateAdded: new Date()
+    };
+
+    setChronicDiseaseData([...chronicDiseaseData, newChronicPatient]);
+    setShowChronicForm(false);
+    resetChronicForm();
+    alert('Patient added to Chronic Disease Registry!');
+  };
+
+  const resetChronicForm = () => {
+    setChronicForm({
+      patientId: '',
+      patientName: '',
+      patientType: 'HOST',
+      conditions: [],
+      newCondition: '',
+      diagnosisDate: new Date().toISOString().split('T')[0],
+      vitals: [],
+      medications: [],
+      labResults: [],
+      bpThreshold: '140/90',
+      bloodSugarThreshold: '200',
+      weightThreshold: '',
+      nextFollowUp: '',
+      lastVisit: '',
+      checkupNotes: '',
+      smokingStatus: 'NON_SMOKER',
+      alcoholStatus: 'NON_DRINKER',
+      exerciseHabits: '',
+      dietRestrictions: '',
+      familyHistory: ''
+    });
+  };
+
+  const addVitalReading = () => {
+    if (!selectedChronicPatient) return;
+
+    const updated = chronicDiseaseData.map(patient => {
+      if (patient.patientId === selectedChronicPatient.patientId) {
+        return {
+          ...patient,
+          vitals: [...patient.vitals, { ...vitalForm, recordedAt: new Date() }]
+        };
+      }
+      return patient;
+    });
+
+    setChronicDiseaseData(updated);
+    setSelectedChronicPatient(updated.find(p => p.patientId === selectedChronicPatient.patientId));
+    setShowVitalsForm(false);
+    setVitalForm({
+      date: new Date().toISOString().split('T')[0],
+      bloodPressure: '',
+      heartRate: '',
+      temperature: '',
+      spo2: '',
+      painScore: '',
+      weight: '',
+      bloodSugar: '',
+      bmi: '',
+      other: ''
+    });
+    alert('Vital reading recorded!');
+  };
+
+  const addMedication = () => {
+    if (!selectedChronicPatient) return;
+
+    const updated = chronicDiseaseData.map(patient => {
+      if (patient.patientId === selectedChronicPatient.patientId) {
+        return {
+          ...patient,
+          medications: [...patient.medications, { ...medicationForm, addedAt: new Date() }]
+        };
+      }
+      return patient;
+    });
+
+    setChronicDiseaseData(updated);
+    setSelectedChronicPatient(updated.find(p => p.patientId === selectedChronicPatient.patientId));
+    setShowMedicationForm(false);
+    setMedicationForm({
+      name: '',
+      dose: '',
+      frequency: '',
+      lastPrescription: new Date().toISOString().split('T')[0]
+    });
+    alert('Medication added!');
+  };
+
+  const addLabResult = () => {
+    if (!selectedChronicPatient) return;
+
+    const updated = chronicDiseaseData.map(patient => {
+      if (patient.patientId === selectedChronicPatient.patientId) {
+        return {
+          ...patient,
+          labResults: [...patient.labResults, { ...labForm, addedAt: new Date() }]
+        };
+      }
+      return patient;
+    });
+
+    setChronicDiseaseData(updated);
+    setSelectedChronicPatient(updated.find(p => p.patientId === selectedChronicPatient.patientId));
+    setShowLabForm(false);
+    setLabForm({
+      date: new Date().toISOString().split('T')[0],
+      testName: '',
+      result: '',
+      unit: '',
+      referenceRange: ''
+    });
+    alert('Lab result added!');
+  };
+
+  const checkVitalAlerts = (patient) => {
+    const alerts = [];
+    const today = new Date().toDateString();
+    
+    // Check all vitals from today
+    const todaysVitals = patient.vitals.filter(v => {
+      const vitalDate = new Date(v.date).toDateString();
+      return vitalDate === today;
+    });
+    
+    // Check if ANY reading from today exceeds threshold
+    let hasHighBP = false;
+    let hasHighSugar = false;
+    
+    todaysVitals.forEach(vital => {
+      if (vital.bloodPressure && patient.bpThreshold) {
+        const [systolic] = vital.bloodPressure.split('/').map(v => parseInt(v));
+        const [thresholdSys] = patient.bpThreshold.split('/').map(v => parseInt(v));
+        if (systolic >= thresholdSys) {
+          hasHighBP = true;
+        }
+      }
+      
+      if (vital.bloodSugar && patient.bloodSugarThreshold) {
+        const sugar = parseInt(vital.bloodSugar);
+        if (sugar >= parseInt(patient.bloodSugarThreshold)) {
+          hasHighSugar = true;
+        }
+      }
+    });
+    
+    if (hasHighBP) alerts.push('High Blood Pressure (Today)');
+    if (hasHighSugar) alerts.push('High Blood Sugar (Today)');
+    
+    return alerts;
+  };
+
+  const getStats = () => {
+    const today = new Date();
+    const currentMonth = today.getMonth();
+    const currentYear = today.getFullYear();
+    
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const todayVisits = clinicData.filter(record => {
+      if (!record.DATE) return false;
+      const recordDate = new Date(record.DATE);
+      return recordDate >= todayStart && recordDate < new Date(todayStart.getTime() + 86400000);
+    });
+
+    const weekStart = new Date(today);
+    weekStart.setDate(today.getDate() - today.getDay());
+    weekStart.setHours(0, 0, 0, 0);
+    const thisWeek = clinicData.filter(record => {
+      if (!record.DATE) return false;
+      const recordDate = new Date(record.DATE);
+      return recordDate >= weekStart;
+    });
+
+    const thisMonth = clinicData.filter(record => {
+      if (!record.DATE) return false;
+      const recordDate = new Date(record.DATE);
+      return recordDate.getMonth() === currentMonth && recordDate.getFullYear() === currentYear;
+    });
+
+    const lastMonth = currentMonth === 0 ? 11 : currentMonth - 1;
+    const lastMonthYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+    const lastMonthVisits = clinicData.filter(record => {
+      if (!record.DATE) return false;
+      const recordDate = new Date(record.DATE);
+      return recordDate.getMonth() === lastMonth && recordDate.getFullYear() === lastMonthYear;
+    });
+
+    const monthTrend = lastMonthVisits.length > 0 
+      ? ((thisMonth.length - lastMonthVisits.length) / lastMonthVisits.length * 100).toFixed(0)
+      : 0;
+
+    const emergencyCases = clinicData.filter(record => 
+      record.PRIORITY === 'EMERGENCY'
+    ).length;
+
+    const systemsCount = {};
+    clinicData.forEach(record => {
+      if (record.SYSTEM) {
+        systemsCount[record.SYSTEM] = (systemsCount[record.SYSTEM] || 0) + 1;
+      }
+    });
+
+    return {
+      totalPatients: clinicData.length,
+      today: todayVisits.length,
+      thisWeek: thisWeek.length,
+      thisMonth: thisMonth.length,
+      monthTrend: monthTrend,
+      referrals: referralData.length,
+      incidents: incidentData.length,
+      emergencies: emergencyCases,
+      totalHosts: hostData.length,
+      topSystems: Object.entries(systemsCount)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+    };
+  };
+
+  const getReportData = (period) => {
+    const today = new Date();
+    let startDate, endDate, data;
+
+    if (period === 'daily') {
+      const selected = new Date(selectedDate);
+      startDate = new Date(selected.getFullYear(), selected.getMonth(), selected.getDate());
+      endDate = new Date(startDate.getTime() + 86400000);
+      data = clinicData.filter(record => {
+        if (!record.DATE) return false;
+        const recordDate = new Date(record.DATE);
+        return recordDate >= startDate && recordDate < endDate;
+      });
+    } else if (period === 'weekly') {
+      const selected = new Date(selectedDate);
+      startDate = new Date(selected);
+      startDate.setDate(selected.getDate() - selected.getDay());
+      startDate.setHours(0, 0, 0, 0);
+      endDate = new Date(startDate);
+      endDate.setDate(startDate.getDate() + 7);
+      data = clinicData.filter(record => {
+        if (!record.DATE) return false;
+        const recordDate = new Date(record.DATE);
+        return recordDate >= startDate && recordDate < endDate;
+      });
+    } else if (period === 'monthly') {
+      const selected = new Date(selectedDate);
+      startDate = new Date(selected.getFullYear(), selected.getMonth(), 1);
+      endDate = new Date(selected.getFullYear(), selected.getMonth() + 1, 1);
+      data = clinicData.filter(record => {
+        if (!record.DATE) return false;
+        const recordDate = new Date(record.DATE);
+        return recordDate >= startDate && recordDate < endDate;
+      });
+    } else {
+      const selected = new Date(selectedDate);
+      startDate = new Date(selected.getFullYear(), 0, 1);
+      endDate = new Date(selected.getFullYear() + 1, 0, 1);
+      data = clinicData.filter(record => {
+        if (!record.DATE) return false;
+        const recordDate = new Date(record.DATE);
+        return recordDate >= startDate && recordDate < endDate;
+      });
+    }
+
+    const typeBreakdown = {};
+    const systemBreakdown = {};
+    const diagnosisCount = {};
+    const detailedTypeStats = {};
+    
+    // Initialize detailed stats for each type
+    patientTypes.forEach(type => {
+      detailedTypeStats[type] = {
+        visits: 0,
+        emergencies: 0,
+        incidents: 0,
+        referrals: 0,
+        sickLeaves: 0,
+        outOfHours: 0,
+        systems: {}
+      };
+    });
+    
+    data.forEach(record => {
+      const type = record['TYPE '] || 'Unknown';
+      typeBreakdown[type] = (typeBreakdown[type] || 0) + 1;
+      
+      // Detailed stats per type
+      if (!detailedTypeStats[type]) {
+        detailedTypeStats[type] = {
+          visits: 0,
+          emergencies: 0,
+          incidents: 0,
+          referrals: 0,
+          sickLeaves: 0,
+          outOfHours: 0,
+          systems: {}
+        };
+      }
+      
+      detailedTypeStats[type].visits++;
+      
+      if (record.PRIORITY === 'EMERGENCY') {
+        detailedTypeStats[type].emergencies++;
+      }
+      
+      if (record.IS_INCIDENT) {
+        detailedTypeStats[type].incidents++;
+      }
+      
+      if (record.REFERRAL && record.REFERRAL !== '') {
+        detailedTypeStats[type].referrals++;
+      }
+      
+      if (record['SICK LEAVE - DAYS'] && parseInt(record['SICK LEAVE - DAYS']) > 0) {
+        detailedTypeStats[type].sickLeaves += parseInt(record['SICK LEAVE - DAYS']) || 0;
+      }
+      
+      if (record.TIMING === 'OUT_OF_OFFICE_HOURS') {
+        detailedTypeStats[type].outOfHours++;
+      }
+      
+      if (record.SYSTEM) {
+        systemBreakdown[record.SYSTEM] = (systemBreakdown[record.SYSTEM] || 0) + 1;
+        detailedTypeStats[type].systems[record.SYSTEM] = (detailedTypeStats[type].systems[record.SYSTEM] || 0) + 1;
+      }
+      
+      if (record.DIAGNOSIS) {
+        diagnosisCount[record.DIAGNOSIS] = (diagnosisCount[record.DIAGNOSIS] || 0) + 1;
+      }
+    });
+
+    const periodIncidents = incidentData.filter(record => {
+      if (!record.DATE) return false;
+      const recordDate = new Date(record.DATE);
+      return recordDate >= startDate && recordDate < endDate;
+    });
+
+    const periodReferrals = referralData.filter(record => {
+      if (!record.DATE) return false;
+      const recordDate = new Date(record.DATE);
+      return recordDate >= startDate && recordDate < endDate;
+    });
+
+    const emergencies = data.filter(r => r.PRIORITY === 'EMERGENCY').length;
+    const outOfHours = data.filter(r => r.TIMING === 'OUT_OF_OFFICE_HOURS').length;
+    const totalSickLeaveDays = data.reduce((sum, r) => sum + (parseInt(r['SICK LEAVE - DAYS']) || 0), 0);
+
+    return {
+      totalVisits: data.length,
+      typeBreakdown,
+      systemBreakdown,
+      detailedTypeStats,
+      topDiagnoses: Object.entries(diagnosisCount).sort((a, b) => b[1] - a[1]).slice(0, 10),
+      incidents: periodIncidents.length,
+      referrals: periodReferrals.length,
+      emergencies,
+      outOfHours,
+      totalSickLeaveDays,
+      startDate,
+      endDate
+    };
+  };
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterType, setFilterType] = useState('All');
+  const [filterSystem, setFilterSystem] = useState('All');
+  const [filterMonth, setFilterMonth] = useState('All');
+  const [filterYear, setFilterYear] = useState('All');
+  const [reportPeriod, setReportPeriod] = useState('daily');
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+
+  const filteredData = clinicData.filter(record => {
+    const matchesSearch = !searchTerm || 
+      (record['PATIENT NAME'] && record['PATIENT NAME'].toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (record['HOST ID'] && record['HOST ID'].toString().includes(searchTerm));
+    
+    const matchesSystem = filterSystem === 'All' || record.SYSTEM === filterSystem;
+    const matchesType = filterType === 'All' || record['TYPE '] === filterType;
+    
+    const matchesMonth = filterMonth === 'All' || (() => {
+      if (!record.DATE) return false;
+      const recordDate = new Date(record.DATE);
+      return recordDate.getMonth() === parseInt(filterMonth);
+    })();
+
+    const matchesYear = filterYear === 'All' || (() => {
+      if (!record.DATE) return false;
+      const recordDate = new Date(record.DATE);
+      return recordDate.getFullYear() === parseInt(filterYear);
+    })();
+
+    return matchesSearch && matchesSystem && matchesType && matchesMonth && matchesYear;
+  });
+
+  const exportData = () => {
+    const dataStr = JSON.stringify({
+      clinicData,
+      hostData,
+      referralData,
+      incidentData
+    }, null, 2);
+    const dataBlob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(dataBlob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `clinic-data-${new Date().toISOString().split('T')[0]}.json`;
+    link.click();
+  };
+
+  const allSystems = ['All', ...systems];
+  const allTypes = ['All', ...patientTypes];
+  
+  const availableYears = clinicData.length > 0 
+    ? clinicData.filter(r => r.DATE).map(r => new Date(r.DATE).getFullYear())
+    : [];
+  const uniqueYears = [...new Set(availableYears)].sort((a, b) => b - a);
+  const allYears = uniqueYears.length > 0 ? ['All', ...uniqueYears] : ['All', 2025];
+
+  const stats = getStats();
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+      <div className="bg-white shadow-lg">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between py-6">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900">Clinic Management System</h1>
+              <p className="text-sm text-gray-500 mt-1">Complete Medical Records & Patient Management</p>
+            </div>
+            <div className="flex items-center space-x-4">
+              <button
+                onClick={() => setShowPatientForm(true)}
+                className="flex items-center space-x-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+              >
+                <UserPlus size={18} />
+                <span>Register Patient</span>
+              </button>
+              <button
+                onClick={() => setShowVisitForm(true)}
+                className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+              >
+                <Plus size={18} />
+                <span>New Visit</span>
+              </button>
+              <button
+                onClick={exportData}
+                className="flex items-center space-x-2 bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700"
+              >
+                <Download size={18} />
+                <span>Export</span>
+              </button>
+            </div>
+          </div>
+          
+          <div className="border-b border-gray-200">
+            <nav className="flex space-x-8">
+              {[
+                { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
+                { id: 'patients', label: 'Visit Records', icon: ClipboardList },
+                { id: 'incidents', label: 'Incidents', icon: Activity },
+                { id: 'referrals', label: 'Referrals', icon: FileText },
+                { id: 'hosts', label: 'Registered Patients', icon: Users },
+                { id: 'chronic', label: 'Chronic Disease Registry', icon: Activity },
+                { id: 'reports', label: 'Reports', icon: FileText }
+              ].map(tab => {
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex items-center space-x-2 py-4 px-1 border-b-2 font-medium text-sm ${
+                      activeTab === tab.id
+                        ? 'border-blue-500 text-blue-600'
+                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                    }`}
+                  >
+                    <Icon size={18} />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {activeTab === 'dashboard' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="bg-white rounded-lg shadow p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600">Today's Visits</p>
+                    <p className="text-3xl font-bold text-gray-900 mt-2">{stats.today}</p>
+                  </div>
+                  <div className="bg-indigo-100 rounded-full p-3">
+                    <Activity className="text-indigo-600" size={24} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg shadow p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600">This Week</p>
+                    <p className="text-3xl font-bold text-gray-900 mt-2">{stats.thisWeek}</p>
+                  </div>
+                  <div className="bg-blue-100 rounded-full p-3">
+                    <Calendar className="text-blue-600" size={24} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg shadow p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600">This Month</p>
+                    <p className="text-3xl font-bold text-gray-900 mt-2">{stats.thisMonth}</p>
+                    {stats.monthTrend !== 0 && stats.monthTrend !== '0' && (
+                      <p className={`text-xs font-medium mt-1 ${parseFloat(stats.monthTrend) > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {parseFloat(stats.monthTrend) > 0 ? '↑' : '↓'} {Math.abs(stats.monthTrend)}%
+                      </p>
+                    )}
+                  </div>
+                  <div className="bg-green-100 rounded-full p-3">
+                    <ClipboardList className="text-green-600" size={24} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg shadow p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600">Total Visits</p>
+                    <p className="text-3xl font-bold text-gray-900 mt-2">{stats.totalPatients}</p>
+                  </div>
+                  <div className="bg-purple-100 rounded-full p-3">
+                    <BarChart3 className="text-purple-600" size={24} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg shadow p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600">Referrals</p>
+                    <p className="text-3xl font-bold text-gray-900 mt-2">{stats.referrals}</p>
+                  </div>
+                  <div className="bg-orange-100 rounded-full p-3">
+                    <FileText className="text-orange-600" size={24} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg shadow p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600">Incidents</p>
+                    <p className="text-3xl font-bold text-gray-900 mt-2">{stats.incidents}</p>
+                  </div>
+                  <div className="bg-red-100 rounded-full p-3">
+                    <Activity className="text-red-600" size={24} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg shadow p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600">Registered Patients</p>
+                    <p className="text-3xl font-bold text-gray-900 mt-2">{stats.totalHosts}</p>
+                  </div>
+                  <div className="bg-teal-100 rounded-full p-3">
+                    <Users className="text-teal-600" size={24} />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {stats.topSystems.length > 0 && (
+              <div className="bg-white rounded-lg shadow p-6">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">Top Medical Systems</h3>
+                <div className="space-y-3">
+                  {stats.topSystems.map(([system, count], index) => (
+                    <div key={index} className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-sm font-medium text-gray-700">{system}</span>
+                          <span className="text-sm text-gray-500">{count} cases</span>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-2">
+                          <div
+                            className="bg-blue-600 h-2 rounded-full"
+                            style={{ width: `${(count / stats.totalPatients) * 100}%` }}
+                          ></div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'patients' && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-lg shadow p-6">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0 mb-6">
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900">Visit Records</h3>
+                  <p className="text-xs text-gray-500 mt-1">All patient consultations</p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+                    <input
+                      type="text"
+                      placeholder="Search patients..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="px-4 py-2 border border-gray-300 rounded-lg">
+                    {allTypes.map(type => <option key={type} value={type}>{type}</option>)}
+                  </select>
+                  <select value={filterSystem} onChange={(e) => setFilterSystem(e.target.value)} className="px-4 py-2 border border-gray-300 rounded-lg">
+                    {allSystems.map(system => <option key={system} value={system}>{system}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="text-sm text-gray-500 mb-4">Showing {filteredData.length} records</div>
+
+              {filteredData.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">ID</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Patient</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Diagnosis</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Priority</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Location</th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {filteredData.slice(0, 50).map((record, index) => (
+                        <tr key={index} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            {record.DATE ? new Date(record.DATE).toLocaleDateString() : '-'}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                              record['TYPE '] === 'HOST' ? 'bg-blue-100 text-blue-800' :
+                              record['TYPE '] === 'GUEST' ? 'bg-green-100 text-green-800' :
+                              'bg-gray-100 text-gray-800'
+                            }`}>
+                              {record['TYPE '] || '-'}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">
+                            {record['HOST ID'] || '-'}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            {record['PATIENT NAME'] || '-'}
+                            {record.IS_INCIDENT && (
+                              <span className="ml-2 px-2 py-1 text-xs font-semibold rounded bg-red-100 text-red-700">
+                                ⚠️ Incident
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 text-sm text-gray-900 max-w-xs truncate">
+                            {record.DIAGNOSIS || '-'}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            {record.PRIORITY && (
+                              <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                                record.PRIORITY === 'EMERGENCY' ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'
+                              }`}>
+                                {record.PRIORITY === 'EMERGENCY' ? 'Emergency' : 'Routine'}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                            {record.LOCATION || '-'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="text-center py-12">
+                  <ClipboardList className="mx-auto text-gray-400" size={48} />
+                  <p className="mt-4 text-gray-500">No visit records yet. Click "New Visit" to add one.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'incidents' && (
+          <div className="bg-white rounded-lg shadow p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-6">Incident Reports</h3>
+            <div className="text-sm text-gray-500 mb-4">Total incidents: {incidentData.length}</div>
+            {incidentData.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date/Time</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Patient</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Severity</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {incidentData.map((record, index) => (
+                      <tr key={index} className="hover:bg-gray-50">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {record.DATE ? new Date(record.DATE).toLocaleDateString() : '-'}
+                          <br/><span className="text-xs text-gray-500">{record.TIME}</span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {record.PATIENT_NAME || '-'}
+                          {record.LINKED_VISIT && (
+                            <span className="block text-xs text-blue-600 mt-1">🔗 Linked to visit</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-700">
+                          {record.INCIDENT_TYPE?.replace(/_/g, ' ') || '-'}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                            record.SEVERITY === 'CRITICAL' ? 'bg-red-100 text-red-800' :
+                            record.SEVERITY === 'SERIOUS' ? 'bg-orange-100 text-orange-800' :
+                            record.SEVERITY === 'MODERATE' ? 'bg-yellow-100 text-yellow-800' :
+                            'bg-green-100 text-green-800'
+                          }`}>
+                            {record.SEVERITY}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="text-center py-12">
+                <Activity className="mx-auto text-gray-400" size={48} />
+                <p className="mt-4 text-gray-500">No incidents reported yet.</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'referrals' && (
+          <div className="bg-white rounded-lg shadow p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-6">Referral List</h3>
+            <div className="text-sm text-gray-500 mb-4">Total referrals: {referralData.length}</div>
+            {referralData.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Patient</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Diagnosis</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Referral To</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {referralData.map((record, index) => (
+                      <tr key={index} className="hover:bg-gray-50">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {record.DATE ? new Date(record.DATE).toLocaleDateString() : '-'}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {record['PATIENT NAME'] || '-'}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-900">
+                          {record.DIAGNOSIS || '-'}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">
+                          {record['REFERRAL TO'] || '-'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="text-center py-12">
+                <FileText className="mx-auto text-gray-400" size={48} />
+                <p className="mt-4 text-gray-500">No referrals yet.</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'hosts' && (
+          <div className="bg-white rounded-lg shadow p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-6">Registered Patients</h3>
+            <div className="text-sm text-gray-500 mb-4">Total registered: {hostData.length}</div>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">ID</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Department</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Nationality</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {hostData.map((record, index) => (
+                    <tr key={index} className="hover:bg-gray-50">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">
+                        {record['ID No.'] || '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {record.Type && (
+                          <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                            record.Type === 'HOST' ? 'bg-blue-100 text-blue-800' :
+                            record.Type === 'GUEST' ? 'bg-green-100 text-green-800' :
+                            'bg-gray-100 text-gray-800'
+                          }`}>
+                            {record.Type}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {record['Employee Name'] || '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {record.Department || '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {record.Nationality || '-'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'chronic' && (
+          <div className="space-y-6">
+            {!selectedChronicPatient ? (
+              <div className="bg-white rounded-lg shadow p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900">Chronic Disease Registry</h3>
+                    <p className="text-sm text-gray-500 mt-1">Manage patients with chronic conditions</p>
+                  </div>
+                  <button
+                    onClick={() => setShowChronicForm(true)}
+                    className="flex items-center space-x-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+                  >
+                    <Plus size={18} />
+                    <span>Add Patient</span>
+                  </button>
+                </div>
+
+                <div className="text-sm text-gray-500 mb-4">Total patients: {chronicDiseaseData.length}</div>
+
+                {chronicDiseaseData.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-gray-200">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Patient ID</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Conditions</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Last Visit</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Next Follow-up</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Alerts</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {chronicDiseaseData.map((patient, index) => {
+                          const alerts = checkVitalAlerts(patient);
+                          return (
+                            <tr key={index} className="hover:bg-gray-50">
+                              <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">
+                                {patient.patientId}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                {patient.patientName}
+                              </td>
+                              <td className="px-6 py-4 text-sm text-gray-900">
+                                <div className="flex flex-wrap gap-1">
+                                  {patient.conditions.map((cond, i) => (
+                                    <span key={i} className="px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">
+                                      {cond.condition}
+                                    </span>
+                                  ))}
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                                {patient.lastVisit ? new Date(patient.lastVisit).toLocaleDateString() : '-'}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                                {patient.nextFollowUp ? new Date(patient.nextFollowUp).toLocaleDateString() : '-'}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm">
+                                {alerts.length > 0 ? (
+                                  <div className="flex flex-col gap-1">
+                                    {alerts.map((alert, i) => (
+                                      <span key={i} className="px-2 py-1 text-xs bg-red-100 text-red-800 rounded">
+                                        ⚠️ {alert}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-green-600">✓ Normal</span>
+                                )}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm">
+                                <button
+                                  onClick={() => setSelectedChronicPatient(patient)}
+                                  className="text-blue-600 hover:text-blue-800 font-medium"
+                                >
+                                  View Details
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="text-center py-12">
+                    <Activity className="mx-auto text-gray-400" size={48} />
+                    <p className="mt-4 text-gray-500">No patients in chronic disease registry yet.</p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <div className="bg-white rounded-lg shadow p-6">
+                  <button
+                    onClick={() => setSelectedChronicPatient(null)}
+                    className="mb-4 text-blue-600 hover:text-blue-800 flex items-center space-x-2"
+                  >
+                    <span>← Back to Registry</span>
+                  </button>
+
+                  <div className="flex items-center justify-between mb-6">
+                    <div>
+                      <h3 className="text-2xl font-bold text-gray-900">{selectedChronicPatient.patientName}</h3>
+                      <p className="text-sm text-gray-500">
+                        ID: {selectedChronicPatient.patientId} | {selectedChronicPatient.patientType} | 
+                        {selectedChronicPatient.age} years | {selectedChronicPatient.sex}
+                      </p>
+                    </div>
+                    {checkVitalAlerts(selectedChronicPatient).length > 0 && (
+                      <div className="bg-red-50 border-2 border-red-400 rounded-lg px-6 py-4 shadow-lg">
+                        <div className="flex items-start space-x-3">
+                          <div className="text-3xl">⚠️</div>
+                          <div>
+                            <p className="text-lg font-bold text-red-800 mb-2">ALERTS DETECTED TODAY:</p>
+                            <div className="space-y-1">
+                              {checkVitalAlerts(selectedChronicPatient).map((alert, i) => (
+                                <div key={i} className="flex items-center space-x-2">
+                                  <span className="w-2 h-2 bg-red-600 rounded-full"></span>
+                                  <p className="text-base font-semibold text-red-700">{alert}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div className="border rounded-lg p-4">
+                      <p className="text-sm text-gray-600">Department</p>
+                      <p className="font-semibold text-gray-900">{selectedChronicPatient.department || '-'}</p>
+                    </div>
+                    <div className="border rounded-lg p-4">
+                      <p className="text-sm text-gray-600">Last Visit</p>
+                      <p className="font-semibold text-gray-900">
+                        {selectedChronicPatient.lastVisit ? new Date(selectedChronicPatient.lastVisit).toLocaleDateString() : '-'}
+                      </p>
+                    </div>
+                    <div className="border rounded-lg p-4">
+                      <p className="text-sm text-gray-600">Next Follow-up</p>
+                      <p className="font-semibold text-gray-900">
+                        {selectedChronicPatient.nextFollowUp ? new Date(selectedChronicPatient.nextFollowUp).toLocaleDateString() : '-'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {selectedChronicPatient.vitals.length > 0 && (() => {
+                    const today = new Date().toDateString();
+                    const todaysVitals = selectedChronicPatient.vitals.filter(v => 
+                      new Date(v.date).toDateString() === today
+                    );
+                    
+                    if (todaysVitals.length === 0) {
+                      // Show latest vital if no readings today
+                      const latestVital = selectedChronicPatient.vitals[selectedChronicPatient.vitals.length - 1];
+                      return (
+                        <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6">
+                          <h4 className="font-semibold text-gray-900 mb-3">Last Vitals ({new Date(latestVital.date).toLocaleDateString()})</h4>
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            {latestVital.bloodPressure && (
+                              <div className="bg-white p-3 rounded-lg">
+                                <p className="text-xs text-gray-600">Blood Pressure</p>
+                                <p className="text-lg font-bold text-gray-900">{latestVital.bloodPressure}</p>
+                              </div>
+                            )}
+                            {latestVital.heartRate && (
+                              <div className="bg-white p-3 rounded-lg">
+                                <p className="text-xs text-gray-600">Heart Rate</p>
+                                <p className="text-lg font-bold text-gray-900">{latestVital.heartRate} bpm</p>
+                              </div>
+                            )}
+                            {latestVital.temperature && (
+                              <div className="bg-white p-3 rounded-lg">
+                                <p className="text-xs text-gray-600">Temperature</p>
+                                <p className="text-lg font-bold text-gray-900">{latestVital.temperature}°C</p>
+                              </div>
+                            )}
+                            {latestVital.spo2 && (
+                              <div className="bg-white p-3 rounded-lg">
+                                <p className="text-xs text-gray-600">SpO2</p>
+                                <p className="text-lg font-bold text-gray-900">{latestVital.spo2}%</p>
+                              </div>
+                            )}
+                            {latestVital.painScore && (
+                              <div className="bg-white p-3 rounded-lg">
+                                <p className="text-xs text-gray-600">Pain Score</p>
+                                <p className="text-lg font-bold text-gray-900">{latestVital.painScore}/10</p>
+                              </div>
+                            )}
+                            {latestVital.bloodSugar && (
+                              <div className="bg-white p-3 rounded-lg">
+                                <p className="text-xs text-gray-600">Blood Sugar</p>
+                                <p className="text-lg font-bold text-gray-900">{latestVital.bloodSugar}</p>
+                              </div>
+                            )}
+                            {latestVital.weight && (
+                              <div className="bg-white p-3 rounded-lg">
+                                <p className="text-xs text-gray-600">Weight</p>
+                                <p className="text-lg font-bold text-gray-900">{latestVital.weight} kg</p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    }
+                    
+                    // Show all of today's readings
+                    return (
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                        <h4 className="font-semibold text-gray-900 mb-3">Today's Vitals ({todaysVitals.length} reading{todaysVitals.length > 1 ? 's' : ''})</h4>
+                        <div className="space-y-4">
+                          {todaysVitals.map((vital, idx) => {
+                            const isBPHigh = vital.bloodPressure && selectedChronicPatient.bpThreshold && 
+                              parseInt(vital.bloodPressure.split('/')[0]) >= parseInt(selectedChronicPatient.bpThreshold.split('/')[0]);
+                            const isSugarHigh = vital.bloodSugar && selectedChronicPatient.bloodSugarThreshold &&
+                              parseInt(vital.bloodSugar) >= parseInt(selectedChronicPatient.bloodSugarThreshold);
+                            
+                            const abnormalCount = (isBPHigh ? 1 : 0) + (isSugarHigh ? 1 : 0);
+                            
+                            return (
+                              <div key={idx} className={`p-4 rounded-lg ${abnormalCount > 0 ? 'bg-red-50 border-2 border-red-400' : 'bg-white border border-gray-200'}`}>
+                                <div className="flex items-center justify-between mb-3">
+                                  <p className="text-xs text-gray-600 font-medium">Reading #{idx + 1} - {new Date(vital.recordedAt).toLocaleTimeString()}</p>
+                                  {abnormalCount > 0 && (
+                                    <span className="px-3 py-1 bg-red-200 text-red-800 text-xs font-bold rounded-full">
+                                      ⚠️ {abnormalCount} Abnormal Parameter{abnormalCount > 1 ? 's' : ''}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                                  {vital.bloodPressure && (
+                                    <div className={`p-3 rounded ${isBPHigh ? 'bg-red-200 border-2 border-red-500' : 'bg-gray-50'}`}>
+                                      <p className="text-xs text-gray-600 font-medium">Blood Pressure</p>
+                                      <p className={`text-lg font-bold ${isBPHigh ? 'text-red-800' : 'text-gray-900'}`}>
+                                        {vital.bloodPressure}
+                                        {isBPHigh && <span className="text-lg ml-1">⚠️</span>}
+                                      </p>
+                                      {selectedChronicPatient.bpThreshold && (
+                                        <p className={`text-xs ${isBPHigh ? 'text-red-700 font-semibold' : 'text-gray-500'}`}>
+                                          {isBPHigh ? '⚠️ ' : ''}Limit: {selectedChronicPatient.bpThreshold}
+                                        </p>
+                                      )}
+                                    </div>
+                                  )}
+                                  {vital.bloodSugar && (
+                                    <div className={`p-3 rounded ${isSugarHigh ? 'bg-red-200 border-2 border-red-500' : 'bg-gray-50'}`}>
+                                      <p className="text-xs text-gray-600 font-medium">Blood Sugar</p>
+                                      <p className={`text-lg font-bold ${isSugarHigh ? 'text-red-800' : 'text-gray-900'}`}>
+                                        {vital.bloodSugar}
+                                        {isSugarHigh && <span className="text-lg ml-1">⚠️</span>}
+                                      </p>
+                                      {selectedChronicPatient.bloodSugarThreshold && (
+                                        <p className={`text-xs ${isSugarHigh ? 'text-red-700 font-semibold' : 'text-gray-500'}`}>
+                                          {isSugarHigh ? '⚠️ ' : ''}Limit: {selectedChronicPatient.bloodSugarThreshold}
+                                        </p>
+                                      )}
+                                    </div>
+                                  )}
+                                  {vital.weight && (
+                                    <div className="p-3 rounded bg-gray-50">
+                                      <p className="text-xs text-gray-600 font-medium">Weight</p>
+                                      <p className="text-lg font-bold text-gray-900">{vital.weight} kg</p>
+                                    </div>
+                                  )}
+                                  {vital.bmi && (
+                                    <div className="p-3 rounded bg-gray-50">
+                                      <p className="text-xs text-gray-600 font-medium">BMI</p>
+                                      <p className="text-lg font-bold text-gray-900">{vital.bmi}</p>
+                                    </div>
+                                  )}
+                                  {vital.other && (
+                                    <div className="p-3 rounded bg-gray-50">
+                                      <p className="text-xs text-gray-600 font-medium">Other</p>
+                                      <p className="text-sm font-semibold text-gray-900">{vital.other}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                <div className="bg-white rounded-lg shadow p-6">
+                  <h4 className="font-semibold text-gray-900 mb-4">Chronic Conditions</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedChronicPatient.conditions.map((cond, i) => (
+                      <div key={i} className="px-4 py-2 bg-blue-100 text-blue-800 rounded-lg">
+                        <p className="font-semibold">{cond.condition}</p>
+                        <p className="text-xs">Diagnosed: {new Date(cond.diagnosisDate).toLocaleDateString()}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-lg shadow p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h4 className="font-semibold text-gray-900">Vital Signs History</h4>
+                    <button
+                      onClick={() => setShowVitalsForm(true)}
+                      className="flex items-center space-x-2 bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 text-sm"
+                    >
+                      <Plus size={16} />
+                      <span>Record Vitals</span>
+                    </button>
+                  </div>
+                  {selectedChronicPatient.vitals.length > 0 ? (
+                    <div className="overflow-x-auto">
+                      <table className="min-w-full divide-y divide-gray-200">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Date</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">BP</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">HR</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Temp</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">SpO2</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Pain</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Weight</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Sugar</th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-gray-200">
+                          {selectedChronicPatient.vitals.slice().reverse().map((vital, i) => (
+                            <tr key={i}>
+                              <td className="px-4 py-2 text-sm">{new Date(vital.date).toLocaleDateString()}</td>
+                              <td className="px-4 py-2 text-sm">{vital.bloodPressure || '-'}</td>
+                              <td className="px-4 py-2 text-sm">{vital.heartRate || '-'}</td>
+                              <td className="px-4 py-2 text-sm">{vital.temperature || '-'}</td>
+                              <td className="px-4 py-2 text-sm">{vital.spo2 || '-'}</td>
+                              <td className="px-4 py-2 text-sm">{vital.painScore || '-'}</td>
+                              <td className="px-4 py-2 text-sm">{vital.weight || '-'}</td>
+                              <td className="px-4 py-2 text-sm">{vital.bloodSugar || '-'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500">No vital readings recorded yet.</p>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-lg shadow p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h4 className="font-semibold text-gray-900">Current Medications</h4>
+                    <button
+                      onClick={() => setShowMedicationForm(true)}
+                      className="flex items-center space-x-2 bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 text-sm"
+                    >
+                      <Plus size={16} />
+                      <span>Add Medication</span>
+                    </button>
+                  </div>
+                  {selectedChronicPatient.medications.length > 0 ? (
+                    <div className="space-y-3">
+                      {selectedChronicPatient.medications.map((med, i) => (
+                        <div key={i} className="border rounded-lg p-4">
+                          <div className="flex justify-between">
+                            <div>
+                              <p className="font-semibold text-gray-900">{med.name}</p>
+                              <p className="text-sm text-gray-600">Dose: {med.dose} | Frequency: {med.frequency}</p>
+                              <p className="text-xs text-gray-500">Last Prescription: {new Date(med.lastPrescription).toLocaleDateString()}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500">No medications recorded yet.</p>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-lg shadow p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h4 className="font-semibold text-gray-900">Lab Results</h4>
+                    <button
+                      onClick={() => setShowLabForm(true)}
+                      className="flex items-center space-x-2 bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 text-sm"
+                    >
+                      <Plus size={16} />
+                      <span>Add Lab Result</span>
+                    </button>
+                  </div>
+                  {selectedChronicPatient.labResults.length > 0 ? (
+                    <div className="overflow-x-auto">
+                      <table className="min-w-full divide-y divide-gray-200">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Date</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Test</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Result</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Reference Range</th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-gray-200">
+                          {selectedChronicPatient.labResults.slice().reverse().map((lab, i) => (
+                            <tr key={i}>
+                              <td className="px-4 py-2 text-sm">{new Date(lab.date).toLocaleDateString()}</td>
+                              <td className="px-4 py-2 text-sm font-medium">{lab.testName}</td>
+                              <td className="px-4 py-2 text-sm">{lab.result} {lab.unit}</td>
+                              <td className="px-4 py-2 text-sm text-gray-600">{lab.referenceRange || '-'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500">No lab results recorded yet.</p>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-lg shadow p-6">
+                  <h4 className="font-semibold text-gray-900 mb-4">Lifestyle & Risk Factors</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm font-medium text-gray-600">Smoking Status</p>
+                      <p className="text-gray-900">{selectedChronicPatient.smokingStatus.replace(/_/g, ' ')}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-600">Alcohol Consumption</p>
+                      <p className="text-gray-900">{selectedChronicPatient.alcoholStatus?.replace(/_/g, ' ') || 'Not specified'}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-600">Exercise Habits</p>
+                      <p className="text-gray-900">{selectedChronicPatient.exerciseHabits || '-'}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-600">Diet Restrictions</p>
+                      <p className="text-gray-900">{selectedChronicPatient.dietRestrictions || '-'}</p>
+                    </div>
+                    <div className="md:col-span-2">
+                      <p className="text-sm font-medium text-gray-600">Family History</p>
+                      <p className="text-gray-900">{selectedChronicPatient.familyHistory || '-'}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {selectedChronicPatient.checkupNotes && (
+                  <div className="bg-white rounded-lg shadow p-6">
+                    <h4 className="font-semibold text-gray-900 mb-4">Last Checkup Notes</h4>
+                    <p className="text-gray-700 whitespace-pre-wrap">{selectedChronicPatient.checkupNotes}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'reports' && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-lg shadow p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-lg font-semibold text-gray-900">Generate Reports</h3>
+                <div className="flex items-center space-x-4">
+                  <input
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div className="flex space-x-4 mb-6">
+                {['daily', 'weekly', 'monthly', 'yearly'].map(p => (
+                  <button
+                    key={p}
+                    onClick={() => setReportPeriod(p)}
+                    className={`px-4 py-2 rounded-lg font-medium ${
+                      reportPeriod === p
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    {p.charAt(0).toUpperCase() + p.slice(1)}
+                  </button>
+                ))}
+              </div>
+
+              {(() => {
+                const report = getReportData(reportPeriod);
+                const periodLabel = reportPeriod === 'daily' ? 'Day' :
+                                  reportPeriod === 'weekly' ? 'Week' :
+                                  reportPeriod === 'monthly' ? 'Month' : 'Year';
+                
+                return (
+                  <div className="space-y-6">
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                      <h4 className="font-semibold text-blue-900 mb-2">
+                        {periodLabel} Report: {report.startDate.toLocaleDateString()} to {report.endDate.toLocaleDateString()}
+                      </h4>
+                      <p className="text-sm text-blue-700">
+                        Total Visits: <span className="font-bold">{report.totalVisits}</span>
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                      <div className="bg-white border rounded-lg p-4">
+                        <p className="text-sm font-medium text-gray-600">Total Visits</p>
+                        <p className="text-2xl font-bold text-gray-900 mt-1">{report.totalVisits}</p>
+                      </div>
+                      <div className="bg-white border rounded-lg p-4">
+                        <p className="text-sm font-medium text-gray-600">Emergencies</p>
+                        <p className="text-2xl font-bold text-red-600 mt-1">{report.emergencies}</p>
+                      </div>
+                      <div className="bg-white border rounded-lg p-4">
+                        <p className="text-sm font-medium text-gray-600">Incidents</p>
+                        <p className="text-2xl font-bold text-orange-600 mt-1">{report.incidents}</p>
+                      </div>
+                      <div className="bg-white border rounded-lg p-4">
+                        <p className="text-sm font-medium text-gray-600">Referrals</p>
+                        <p className="text-2xl font-bold text-purple-600 mt-1">{report.referrals}</p>
+                      </div>
+                      <div className="bg-white border rounded-lg p-4">
+                        <p className="text-sm font-medium text-gray-600">Sick Leave Days</p>
+                        <p className="text-2xl font-bold text-indigo-600 mt-1">{report.totalSickLeaveDays}</p>
+                      </div>
+                    </div>
+
+                    <div className="bg-white border rounded-lg p-6">
+                      <h5 className="font-semibold text-gray-900 mb-4 text-lg">Detailed Breakdown by Patient Type</h5>
+                      <div className="overflow-x-auto">
+                        <table className="min-w-full divide-y divide-gray-200">
+                          <thead className="bg-gray-50">
+                            <tr>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                              <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Visits</th>
+                              <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Emergency</th>
+                              <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Incidents</th>
+                              <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Referrals</th>
+                              <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Sick Days</th>
+                              <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Out of Hours</th>
+                            </tr>
+                          </thead>
+                          <tbody className="bg-white divide-y divide-gray-200">
+                            {patientTypes.map(type => {
+                              const stats = report.detailedTypeStats[type];
+                              if (stats.visits === 0) return null;
+                              return (
+                                <tr key={type} className="hover:bg-gray-50">
+                                  <td className="px-4 py-3 whitespace-nowrap">
+                                    <span className={`px-3 py-1 text-sm font-semibold rounded-full ${
+                                      type === 'HOST' ? 'bg-blue-100 text-blue-800' :
+                                      type === 'GUEST' ? 'bg-green-100 text-green-800' :
+                                      type === 'PROJECT' ? 'bg-purple-100 text-purple-800' :
+                                      type === 'CASUAL' ? 'bg-yellow-100 text-yellow-800' :
+                                      'bg-gray-100 text-gray-800'
+                                    }`}>
+                                      {type}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-center text-sm font-semibold text-gray-900">{stats.visits}</td>
+                                  <td className="px-4 py-3 text-center text-sm text-gray-900">
+                                    <span className={stats.emergencies > 0 ? 'font-semibold text-red-600' : ''}>
+                                      {stats.emergencies}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-center text-sm text-gray-900">
+                                    <span className={stats.incidents > 0 ? 'font-semibold text-orange-600' : ''}>
+                                      {stats.incidents}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-center text-sm text-gray-900">
+                                    <span className={stats.referrals > 0 ? 'font-semibold text-purple-600' : ''}>
+                                      {stats.referrals}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-center text-sm text-gray-900">
+                                    <span className={stats.sickLeaves > 0 ? 'font-semibold text-indigo-600' : ''}>
+                                      {stats.sickLeaves}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-center text-sm text-gray-900">{stats.outOfHours}</td>
+                                </tr>
+                              );
+                            })}
+                            <tr className="bg-gray-100 font-semibold">
+                              <td className="px-4 py-3 text-sm text-gray-900">TOTAL</td>
+                              <td className="px-4 py-3 text-center text-sm text-gray-900">{report.totalVisits}</td>
+                              <td className="px-4 py-3 text-center text-sm text-red-600">{report.emergencies}</td>
+                              <td className="px-4 py-3 text-center text-sm text-orange-600">{report.incidents}</td>
+                              <td className="px-4 py-3 text-center text-sm text-purple-600">{report.referrals}</td>
+                              <td className="px-4 py-3 text-center text-sm text-indigo-600">{report.totalSickLeaveDays}</td>
+                              <td className="px-4 py-3 text-center text-sm text-gray-900">{report.outOfHours}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div className="bg-white border rounded-lg p-6">
+                      <h5 className="font-semibold text-gray-900 mb-4 text-lg">System Breakdown by Patient Type</h5>
+                      <div className="space-y-6">
+                        {patientTypes.map(type => {
+                          const stats = report.detailedTypeStats[type];
+                          if (stats.visits === 0 || Object.keys(stats.systems).length === 0) return null;
+                          
+                          return (
+                            <div key={type} className="border-b pb-4 last:border-b-0">
+                              <h6 className="font-medium text-gray-800 mb-3">
+                                <span className={`px-3 py-1 text-sm font-semibold rounded-full ${
+                                  type === 'HOST' ? 'bg-blue-100 text-blue-800' :
+                                  type === 'GUEST' ? 'bg-green-100 text-green-800' :
+                                  type === 'PROJECT' ? 'bg-purple-100 text-purple-800' :
+                                  type === 'CASUAL' ? 'bg-yellow-100 text-yellow-800' :
+                                  'bg-gray-100 text-gray-800'
+                                }`}>
+                                  {type}
+                                </span>
+                                <span className="ml-2 text-gray-600">({stats.visits} visits)</span>
+                              </h6>
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                {Object.entries(stats.systems)
+                                  .sort((a, b) => b[1] - a[1])
+                                  .map(([system, count]) => (
+                                    <div key={system}>
+                                      <div className="flex items-center justify-between mb-1">
+                                        <span className="text-sm font-medium text-gray-700">{system}</span>
+                                        <span className="text-sm text-gray-500">
+                                          {count} ({Math.round((count / stats.visits) * 100)}%)
+                                        </span>
+                                      </div>
+                                      <div className="w-full bg-gray-200 rounded-full h-2">
+                                        <div
+                                          className={`h-2 rounded-full ${
+                                            type === 'HOST' ? 'bg-blue-600' :
+                                            type === 'GUEST' ? 'bg-green-600' :
+                                            type === 'PROJECT' ? 'bg-purple-600' :
+                                            type === 'CASUAL' ? 'bg-yellow-600' :
+                                            'bg-gray-600'
+                                          }`}
+                                          style={{ width: `${(count / stats.visits) * 100}%` }}
+                                        ></div>
+                                      </div>
+                                    </div>
+                                  ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="bg-white border rounded-lg p-4">
+                        <h5 className="font-semibold text-gray-900 mb-4">Overall System Breakdown</h5>
+                        {Object.keys(report.systemBreakdown).length > 0 ? (
+                          <div className="space-y-3">
+                            {Object.entries(report.systemBreakdown)
+                              .sort((a, b) => b[1] - a[1])
+                              .slice(0, 8)
+                              .map(([system, count]) => (
+                                <div key={system}>
+                                  <div className="flex items-center justify-between mb-1">
+                                    <span className="text-sm font-medium text-gray-700">{system}</span>
+                                    <span className="text-sm text-gray-500">{count} cases</span>
+                                  </div>
+                                  <div className="w-full bg-gray-200 rounded-full h-2">
+                                    <div
+                                      className="bg-teal-600 h-2 rounded-full"
+                                      style={{ width: `${(count / report.totalVisits) * 100}%` }}
+                                    ></div>
+                                  </div>
+                                </div>
+                              ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-gray-500">No data available</p>
+                        )}
+                      </div>
+
+                      <div className="bg-white border rounded-lg p-4">
+                        <h5 className="font-semibold text-gray-900 mb-4">Additional Statistics</h5>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-center py-2 border-b">
+                            <span className="text-sm text-gray-600">Out of Office Hours</span>
+                            <span className="text-lg font-semibold text-gray-900">{report.outOfHours}</span>
+                          </div>
+                          <div className="flex justify-between items-center py-2 border-b">
+                            <span className="text-sm text-gray-600">Average Daily Visits</span>
+                            <span className="text-lg font-semibold text-gray-900">
+                              {reportPeriod === 'daily' ? report.totalVisits :
+                               reportPeriod === 'weekly' ? (report.totalVisits / 7).toFixed(1) :
+                               reportPeriod === 'monthly' ? (report.totalVisits / 30).toFixed(1) :
+                               (report.totalVisits / 365).toFixed(1)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center py-2 border-b">
+                            <span className="text-sm text-gray-600">Emergency Rate</span>
+                            <span className="text-lg font-semibold text-red-600">
+                              {report.totalVisits > 0 ? Math.round((report.emergencies / report.totalVisits) * 100) : 0}%
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center py-2">
+                            <span className="text-sm text-gray-600">Referral Rate</span>
+                            <span className="text-lg font-semibold text-purple-600">
+                              {report.totalVisits > 0 ? Math.round((report.referrals / report.totalVisits) * 100) : 0}%
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {report.topDiagnoses.length > 0 && (
+                      <div className="bg-white border rounded-lg p-4">
+                        <h5 className="font-semibold text-gray-900 mb-4">Top Diagnoses</h5>
+                        <div className="overflow-x-auto">
+                          <table className="min-w-full">
+                            <thead>
+                              <tr className="border-b">
+                                <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Rank</th>
+                                <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Diagnosis</th>
+                                <th className="px-4 py-2 text-right text-sm font-medium text-gray-700">Count</th>
+                                <th className="px-4 py-2 text-right text-sm font-medium text-gray-700">%</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {report.topDiagnoses.map(([diagnosis, count], index) => (
+                                <tr key={index} className="border-b">
+                                  <td className="px-4 py-2 text-sm text-gray-900">{index + 1}</td>
+                                  <td className="px-4 py-2 text-sm text-gray-900">{diagnosis}</td>
+                                  <td className="px-4 py-2 text-sm text-gray-900 text-right">{count}</td>
+                                  <td className="px-4 py-2 text-sm text-gray-900 text-right">
+                                    {Math.round((count / report.totalVisits) * 100)}%
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {showPatientForm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <div>
+                  <h2 className="text-2xl font-bold text-gray-900">Register New Patient</h2>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {patientForm.type === 'HOST' ? 'Enter Host ID manually' : 'ID will be auto-generated'}
+                  </p>
+                </div>
+                <button onClick={() => setShowPatientForm(false)} className="text-gray-400 hover:text-gray-600">
+                  <X size={24} />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Patient Type *</label>
+                  <select
+                    value={patientForm.type}
+                    onChange={(e) => handlePatientFormChange('type', e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  >
+                    {patientTypes.map(type => (
+                      <option key={type} value={type}>{type}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      {patientForm.type === 'GUEST' ? 'Guest ID *' : 
+                       patientForm.type === 'HOST' ? 'Host ID *' : 'Patient ID *'}
+                      {patientForm.type !== 'HOST' && (
+                        <span className="text-xs text-green-600 ml-2">(Auto-generated)</span>
+                      )}
+                    </label>
+                    <input
+                      type="text"
+                      value={patientForm.hostId}
+                      onChange={(e) => handlePatientFormChange('hostId', e.target.value)}
+                      className={`w-full px-3 py-2 border border-gray-300 rounded-lg ${
+                        patientForm.type !== 'HOST' ? 'bg-gray-100' : ''
+                      }`}
+                      readOnly={patientForm.type !== 'HOST'}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">ID/Passport No *</label>
+                    <input
+                      type="text"
+                      value={patientForm.idPassport}
+                      onChange={(e) => handlePatientFormChange('idPassport', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Patient Name *</label>
+                  <input
+                    type="text"
+                    value={patientForm.patientName}
+                    onChange={(e) => handlePatientFormChange('patientName', e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    required
+                  />
+                </div>
+
+                {(patientForm.type === 'HOST' || patientForm.type === 'CASUAL') && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Department</label>
+                      <input
+                        type="text"
+                        list="departments-list"
+                        value={patientForm.department}
+                        onChange={(e) => handlePatientFormChange('department', e.target.value)}
+                        placeholder="Select or type department..."
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      />
+                      <datalist id="departments-list">
+                        {teams.map(team => (
+                          <option key={team} value={team} />
+                        ))}
+                      </datalist>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Position</label>
+                      <input
+                        type="text"
+                        value={patientForm.position}
+                        onChange={(e) => handlePatientFormChange('position', e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {patientForm.type === 'GUEST' && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Villa Number</label>
+                    <input
+                      type="text"
+                      value={patientForm.villa}
+                      onChange={(e) => handlePatientFormChange('villa', e.target.value)}
+                      placeholder="Enter villa number"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                )}
+
+                {patientForm.type === 'PROJECT' && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Team</label>
+                    <input type="text" value="PROJECT" readOnly className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100" />
+                  </div>
+                )}
+
+                {patientForm.type === 'OTHERS' && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Connection/Relation</label>
+                    <input
+                      type="text"
+                      value={patientForm.connection}
+                      onChange={(e) => handlePatientFormChange('connection', e.target.value)}
+                      placeholder="Enter connection"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Nationality</label>
+                    <input
+                      type="text"
+                      value={patientForm.nationality}
+                      onChange={(e) => handlePatientFormChange('nationality', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Date of Birth <span className="text-xs text-gray-500">(Auto-calculates age)</span>
+                    </label>
+                    <input
+                      type="date"
+                      value={patientForm.dob}
+                      onChange={(e) => handlePatientFormChange('dob', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Age</label>
+                    <input
+                      type="number"
+                      value={patientForm.age}
+                      onChange={(e) => handlePatientFormChange('age', e.target.value)}
+                      placeholder="Enter age or use DOB"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                    {patientForm.dob && (
+                      <p className="text-xs text-gray-500 mt-1">Calculated from DOB (editable)</p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Sex</label>
+                    <select
+                      value={patientForm.sex}
+                      onChange={(e) => handlePatientFormChange('sex', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    >
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex justify-end space-x-3 mt-6">
+                  <button
+                    onClick={() => setShowPatientForm(false)}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={registerPatient}
+                    className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center space-x-2"
+                  >
+                    <Save size={18} />
+                    <span>Register Patient</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showChronicForm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold text-gray-900">Add Patient to Chronic Registry</h2>
+                <button onClick={() => setShowChronicForm(false)} className="text-gray-400 hover:text-gray-600">
+                  <X size={24} />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Patient ID *</label>
+                  <input
+                    type="text"
+                    value={chronicForm.patientId}
+                    onChange={(e) => {
+                      const patient = hostData.find(h => h['ID No.'] === e.target.value);
+                      if (patient && ['HOST', 'CASUAL', 'PROJECT', 'OTHERS'].includes(patient['Type'])) {
+                        setChronicForm(prev => ({
+                          ...prev,
+                          patientId: e.target.value,
+                          patientName: patient['Employee Name'],
+                          patientType: patient['Type']
+                        }));
+                      } else {
+                        setChronicForm(prev => ({ ...prev, patientId: e.target.value }));
+                      }
+                    }}
+                    placeholder="Enter patient ID"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                  {chronicForm.patientName && (
+                    <p className="text-sm text-green-600 mt-1">✓ Patient: {chronicForm.patientName}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Chronic Conditions *</label>
+                  <div className="flex gap-2 mb-2">
+                    <input
+                      type="text"
+                      list="conditions-list"
+                      value={chronicForm.newCondition}
+                      onChange={(e) => setChronicForm(prev => ({ ...prev, newCondition: e.target.value }))}
+                      placeholder="Select or type condition"
+                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                    <datalist id="conditions-list">
+                      {commonConditions.map(cond => (
+                        <option key={cond} value={cond} />
+                      ))}
+                    </datalist>
+                    <input
+                      type="date"
+                      value={chronicForm.diagnosisDate}
+                      onChange={(e) => setChronicForm(prev => ({ ...prev, diagnosisDate: e.target.value }))}
+                      className="px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                    <button
+                      onClick={() => {
+                        if (chronicForm.newCondition) {
+                          setChronicForm(prev => ({
+                            ...prev,
+                            conditions: [...prev.conditions, { condition: prev.newCondition, diagnosisDate: prev.diagnosisDate }],
+                            newCondition: ''
+                          }));
+                        }
+                      }}
+                      className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {chronicForm.conditions.map((cond, i) => (
+                      <span key={i} className="px-3 py-1 bg-blue-100 text-blue-800 rounded-lg text-sm flex items-center gap-2">
+                        {cond.condition} ({new Date(cond.diagnosisDate).toLocaleDateString()})
+                        <button
+                          onClick={() => setChronicForm(prev => ({
+                            ...prev,
+                            conditions: prev.conditions.filter((_, idx) => idx !== i)
+                          }))}
+                          className="text-blue-600 hover:text-blue-800"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">BP Threshold</label>
+                    <input
+                      type="text"
+                      value={chronicForm.bpThreshold}
+                      onChange={(e) => setChronicForm(prev => ({ ...prev, bpThreshold: e.target.value }))}
+                      placeholder="140/90"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Blood Sugar Threshold</label>
+                    <input
+                      type="text"
+                      value={chronicForm.bloodSugarThreshold}
+                      onChange={(e) => setChronicForm(prev => ({ ...prev, bloodSugarThreshold: e.target.value }))}
+                      placeholder="200"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Weight Threshold</label>
+                    <input
+                      type="text"
+                      value={chronicForm.weightThreshold}
+                      onChange={(e) => setChronicForm(prev => ({ ...prev, weightThreshold: e.target.value }))}
+                      placeholder="Optional"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Next Follow-up Date</label>
+                    <input
+                      type="date"
+                      value={chronicForm.nextFollowUp}
+                      onChange={(e) => setChronicForm(prev => ({ ...prev, nextFollowUp: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Last Visit Date</label>
+                    <input
+                      type="date"
+                      value={chronicForm.lastVisit}
+                      onChange={(e) => setChronicForm(prev => ({ ...prev, lastVisit: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Smoking Status</label>
+                    <select
+                      value={chronicForm.smokingStatus}
+                      onChange={(e) => setChronicForm(prev => ({ ...prev, smokingStatus: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    >
+                      {smokingStatuses.map(status => (
+                        <option key={status} value={status}>{status.replace(/_/g, ' ')}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Alcohol Consumption</label>
+                    <select
+                      value={chronicForm.alcoholStatus}
+                      onChange={(e) => setChronicForm(prev => ({ ...prev, alcoholStatus: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    >
+                      {alcoholStatuses.map(status => (
+                        <option key={status} value={status}>{status.replace(/_/g, ' ')}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Exercise Habits</label>
+                    <input
+                      type="text"
+                      value={chronicForm.exerciseHabits}
+                      onChange={(e) => setChronicForm(prev => ({ ...prev, exerciseHabits: e.target.value }))}
+                      placeholder="e.g., 30 min walk daily"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Diet Restrictions</label>
+                    <input
+                      type="text"
+                      value={chronicForm.dietRestrictions}
+                      onChange={(e) => setChronicForm(prev => ({ ...prev, dietRestrictions: e.target.value }))}
+                      placeholder="e.g., Low sodium"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Family History</label>
+                  <textarea
+                    value={chronicForm.familyHistory}
+                    onChange={(e) => setChronicForm(prev => ({ ...prev, familyHistory: e.target.value }))}
+                    rows={2}
+                    placeholder="Family history of chronic diseases"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Checkup Notes</label>
+                  <textarea
+                    value={chronicForm.checkupNotes}
+                    onChange={(e) => setChronicForm(prev => ({ ...prev, checkupNotes: e.target.value }))}
+                    rows={3}
+                    placeholder="Notes from last checkup"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="flex justify-end space-x-3 mt-6">
+                  <button
+                    onClick={() => setShowChronicForm(false)}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={addToChronicRegistry}
+                    className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+                  >
+                    Add to Registry
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showVitalsForm && selectedChronicPatient && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-xl w-full">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-xl font-bold text-gray-900">Record Vital Signs</h2>
+                <button onClick={() => setShowVitalsForm(false)} className="text-gray-400 hover:text-gray-600">
+                  <X size={24} />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+                  <input
+                    type="date"
+                    value={vitalForm.date}
+                    onChange={(e) => setVitalForm(prev => ({ ...prev, date: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Blood Pressure</label>
+                    <input
+                      type="text"
+                      value={vitalForm.bloodPressure}
+                      onChange={(e) => setVitalForm(prev => ({ ...prev, bloodPressure: e.target.value }))}
+                      placeholder="120/80"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Heart Rate (bpm)</label>
+                    <input
+                      type="text"
+                      value={vitalForm.heartRate}
+                      onChange={(e) => setVitalForm(prev => ({ ...prev, heartRate: e.target.value }))}
+                      placeholder="72"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Temperature (°C)</label>
+                    <input
+                      type="text"
+                      value={vitalForm.temperature}
+                      onChange={(e) => setVitalForm(prev => ({ ...prev, temperature: e.target.value }))}
+                      placeholder="37.0"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">SpO2 (%)</label>
+                    <input
+                      type="text"
+                      value={vitalForm.spo2}
+                      onChange={(e) => setVitalForm(prev => ({ ...prev, spo2: e.target.value }))}
+                      placeholder="98"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Pain Score (0-10)</label>
+                    <input
+                      type="text"
+                      value={vitalForm.painScore}
+                      onChange={(e) => setVitalForm(prev => ({ ...prev, painScore: e.target.value }))}
+                      placeholder="0"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Weight (kg)</label>
+                    <input
+                      type="text"
+                      value={vitalForm.weight}
+                      onChange={(e) => setVitalForm(prev => ({ ...prev, weight: e.target.value }))}
+                      placeholder="70"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Blood Sugar (mg/dL)</label>
+                    <input
+                      type="text"
+                      value={vitalForm.bloodSugar}
+                      onChange={(e) => setVitalForm(prev => ({ ...prev, bloodSugar: e.target.value }))}
+                      placeholder="95"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">BMI</label>
+                    <input
+                      type="text"
+                      value={vitalForm.bmi}
+                      onChange={(e) => setVitalForm(prev => ({ ...prev, bmi: e.target.value }))}
+                      placeholder="23.5"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Other Readings</label>
+                  <input
+                    type="text"
+                    value={vitalForm.other}
+                    onChange={(e) => setVitalForm(prev => ({ ...prev, other: e.target.value }))}
+                    placeholder="Additional vitals"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="flex justify-end space-x-3 mt-6">
+                  <button
+                    onClick={() => setShowVitalsForm(false)}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={addVitalReading}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  >
+                    Save Reading
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showMedicationForm && selectedChronicPatient && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-xl w-full">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-xl font-bold text-gray-900">Add Medication</h2>
+                <button onClick={() => setShowMedicationForm(false)} className="text-gray-400 hover:text-gray-600">
+                  <X size={24} />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Medication Name *</label>
+                  <input
+                    type="text"
+                    value={medicationForm.name}
+                    onChange={(e) => setMedicationForm(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="e.g., Metformin"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Dose *</label>
+                    <input
+                      type="text"
+                      value={medicationForm.dose}
+                      onChange={(e) => setMedicationForm(prev => ({ ...prev, dose: e.target.value }))}
+                      placeholder="500mg"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Frequency *</label>
+                    <input
+                      type="text"
+                      value={medicationForm.frequency}
+                      onChange={(e) => setMedicationForm(prev => ({ ...prev, frequency: e.target.value }))}
+                      placeholder="Twice daily"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Last Prescription Date</label>
+                  <input
+                    type="date"
+                    value={medicationForm.lastPrescription}
+                    onChange={(e) => setMedicationForm(prev => ({ ...prev, lastPrescription: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="flex justify-end space-x-3 mt-6">
+                  <button
+                    onClick={() => setShowMedicationForm(false)}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={addMedication}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  >
+                    Add Medication
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showLabForm && selectedChronicPatient && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-xl w-full">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-xl font-bold text-gray-900">Add Lab Result</h2>
+                <button onClick={() => setShowLabForm(false)} className="text-gray-400 hover:text-gray-600">
+                  <X size={24} />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Test Date</label>
+                  <input
+                    type="date"
+                    value={labForm.date}
+                    onChange={(e) => setLabForm(prev => ({ ...prev, date: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Test Name *</label>
+                  <input
+                    type="text"
+                    list="lab-tests-list"
+                    value={labForm.testName}
+                    onChange={(e) => setLabForm(prev => ({ ...prev, testName: e.target.value }))}
+                    placeholder="Select or type test name"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                  <datalist id="lab-tests-list">
+                    {commonLabTests.map(test => (
+                      <option key={test} value={test} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Result *</label>
+                    <input
+                      type="text"
+                      value={labForm.result}
+                      onChange={(e) => setLabForm(prev => ({ ...prev, result: e.target.value }))}
+                      placeholder="7.2"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Unit</label>
+                    <input
+                      type="text"
+                      value={labForm.unit}
+                      onChange={(e) => setLabForm(prev => ({ ...prev, unit: e.target.value }))}
+                      placeholder="%"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Reference Range</label>
+                  <input
+                    type="text"
+                    value={labForm.referenceRange}
+                    onChange={(e) => setLabForm(prev => ({ ...prev, referenceRange: e.target.value }))}
+                    placeholder="4-6%"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="flex justify-end space-x-3 mt-6">
+                  <button
+                    onClick={() => setShowLabForm(false)}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={addLabResult}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  >
+                    Add Lab Result
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showVisitForm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-start justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full my-8">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6 sticky top-0 bg-white z-10 pb-4 border-b">
+                <h2 className="text-2xl font-bold text-gray-900">New Patient Visit</h2>
+                <button onClick={() => { setShowVisitForm(false); setAutoFillMessage(''); }} className="text-gray-400 hover:text-gray-600">
+                  <X size={24} />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
+                    <input
+                      type="date"
+                      value={visitForm.date}
+                      onChange={(e) => handleVisitFormChange('date', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Patient Type *</label>
+                    <select
+                      value={visitForm.type}
+                      onChange={(e) => handleVisitFormChange('type', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    >
+                      {patientTypes.map(type => (
+                        <option key={type} value={type}>{type}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Patient ID</label>
+                    <input
+                      type="text"
+                      value={visitForm.hostId}
+                      onChange={(e) => {
+                        handleVisitFormChange('hostId', e.target.value);
+                        autofillFromHostId(e.target.value);
+                      }}
+                      placeholder="Enter patient ID"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                    {autoFillMessage && (
+                      <p className="text-xs text-green-600 font-medium mt-1">{autoFillMessage}</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">ID/Passport No</label>
+                    <input
+                      type="text"
+                      value={visitForm.idPassport}
+                      onChange={(e) => handleVisitFormChange('idPassport', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Patient Name *</label>
+                    <input
+                      type="text"
+                      value={visitForm.patientName}
+                      onChange={(e) => handleVisitFormChange('patientName', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-4 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      {visitForm.type === 'GUEST' ? 'Villa' : visitForm.type === 'OTHERS' ? 'Connection' : 'Team'}
+                    </label>
+                    {visitForm.type === 'GUEST' ? (
+                      <input
+                        type="text"
+                        value={visitForm.team}
+                        onChange={(e) => handleVisitFormChange('team', e.target.value)}
+                        placeholder="Villa number"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      />
+                    ) : visitForm.type === 'PROJECT' ? (
+                      <input type="text" value="PROJECT" readOnly className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100" />
+                    ) : visitForm.type === 'OTHERS' ? (
+                      <input
+                        type="text"
+                        value={visitForm.team}
+                        onChange={(e) => handleVisitFormChange('team', e.target.value)}
+                        placeholder="Connection"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      />
+                    ) : visitForm.type === 'CASUAL' ? (
+                      <input
+                        type="text"
+                        list="teams-list"
+                        value={visitForm.team}
+                        onChange={(e) => handleVisitFormChange('team', e.target.value)}
+                        placeholder="Select or type department..."
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        list="teams-list"
+                        value={visitForm.team}
+                        onChange={(e) => handleVisitFormChange('team', e.target.value)}
+                        placeholder="Select or type team..."
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      />
+                    )}
+                    {(visitForm.type === 'HOST' || visitForm.type === 'CASUAL') && (
+                      <datalist id="teams-list">
+                        {teams.map(team => (
+                          <option key={team} value={team} />
+                        ))}
+                      </datalist>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Nationality</label>
+                    <input
+                      type="text"
+                      value={visitForm.nationality}
+                      onChange={(e) => handleVisitFormChange('nationality', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Age</label>
+                    <input
+                      type="number"
+                      value={visitForm.age}
+                      onChange={(e) => handleVisitFormChange('age', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Sex</label>
+                    <select
+                      value={visitForm.sex}
+                      onChange={(e) => handleVisitFormChange('sex', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    >
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Chief Complaints</label>
+                  <textarea
+                    value={visitForm.complaints}
+                    onChange={(e) => handleVisitFormChange('complaints', e.target.value)}
+                    rows={2}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="border-t border-blue-200 pt-3 mt-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="text-sm font-semibold text-blue-900">Vital Signs (Optional)</h4>
+                    {chronicDiseaseData.find(p => p.patientId === visitForm.hostId) && (
+                      <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
+                        ✓ Auto-sync to Chronic Registry
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-7 gap-2 bg-blue-50 p-3 rounded-lg">
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">BP</label>
+                      <input
+                        type="text"
+                        value={visitForm.bloodPressure}
+                        onChange={(e) => handleVisitFormChange('bloodPressure', e.target.value)}
+                        placeholder="120/80"
+                        className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">HR</label>
+                      <input
+                        type="text"
+                        value={visitForm.heartRate}
+                        onChange={(e) => handleVisitFormChange('heartRate', e.target.value)}
+                        placeholder="72"
+                        className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">Temp</label>
+                      <input
+                        type="text"
+                        value={visitForm.temperature}
+                        onChange={(e) => handleVisitFormChange('temperature', e.target.value)}
+                        placeholder="37.0"
+                        className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">SpO2</label>
+                      <input
+                        type="text"
+                        value={visitForm.spo2}
+                        onChange={(e) => handleVisitFormChange('spo2', e.target.value)}
+                        placeholder="98"
+                        className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">Pain</label>
+                      <input
+                        type="text"
+                        value={visitForm.painScore}
+                        onChange={(e) => handleVisitFormChange('painScore', e.target.value)}
+                        placeholder="0-10"
+                        className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">Wt(kg)</label>
+                      <input
+                        type="text"
+                        value={visitForm.weight}
+                        onChange={(e) => handleVisitFormChange('weight', e.target.value)}
+                        placeholder="70"
+                        className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">Sugar</label>
+                      <input
+                        type="text"
+                        value={visitForm.bloodSugar}
+                        onChange={(e) => handleVisitFormChange('bloodSugar', e.target.value)}
+                        placeholder="95"
+                        className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Assessment/Examination</label>
+                  <textarea
+                    value={visitForm.assessment}
+                    onChange={(e) => handleVisitFormChange('assessment', e.target.value)}
+                    rows={2}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">System</label>
+                    <select
+                      value={visitForm.system}
+                      onChange={(e) => handleVisitFormChange('system', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    >
+                      <option value="">Select system...</option>
+                      {systems.map(system => (
+                        <option key={system} value={system}>{system}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Diagnosis *</label>
+                    <input
+                      type="text"
+                      value={visitForm.diagnosis}
+                      onChange={(e) => handleVisitFormChange('diagnosis', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Treatment/Prescription</label>
+                  <textarea
+                    value={visitForm.treatment}
+                    onChange={(e) => handleVisitFormChange('treatment', e.target.value)}
+                    rows={2}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="grid grid-cols-4 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Sick Leave (days)</label>
+                    <input
+                      type="number"
+                      value={visitForm.sickLeave}
+                      onChange={(e) => handleVisitFormChange('sickLeave', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Referral To</label>
+                    <select
+                      value={visitForm.referral}
+                      onChange={(e) => handleVisitFormChange('referral', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    >
+                      <option value="">No referral</option>
+                      {referralOptions.map(ref => (
+                        <option key={ref} value={ref}>{ref}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                    <select
+                      value={visitForm.priority}
+                      onChange={(e) => handleVisitFormChange('priority', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    >
+                      <option value="ROUTINE">Routine</option>
+                      <option value="EMERGENCY">Emergency</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
+                    <select
+                      value={visitForm.location}
+                      onChange={(e) => handleVisitFormChange('location', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    >
+                      <option value="CLINIC">Clinic</option>
+                      <option value="VILLA">Villa</option>
+                      <option value="PERIPHERY">Periphery</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Timing</label>
+                    <select
+                      value={visitForm.timing}
+                      onChange={(e) => handleVisitFormChange('timing', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    >
+                      <option value="OFFICE_HOURS">Office Hours</option>
+                      <option value="OUT_OF_OFFICE_HOURS">Out of Office Hours</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Seen By</label>
+                    <input
+                      type="text"
+                      value={visitForm.seenBy}
+                      onChange={(e) => handleVisitFormChange('seenBy', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
+                  <textarea
+                    value={visitForm.remarks}
+                    onChange={(e) => handleVisitFormChange('remarks', e.target.value)}
+                    rows={2}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="border-t-2 border-gray-200 pt-6 mt-6">
+                  <div className="flex items-center space-x-3 mb-4">
+                    <input
+                      type="checkbox"
+                      checked={visitForm.isIncident}
+                      onChange={(e) => handleVisitFormChange('isIncident', e.target.checked)}
+                      className="w-5 h-5 text-red-600 border-gray-300 rounded"
+                    />
+                    <label className="text-base font-semibold text-gray-900">
+                      ⚠️ This visit is related to an incident
+                    </label>
+                  </div>
+                  <p className="text-xs text-gray-500 ml-8 mb-4">
+                    Check this box to automatically generate an incident report
+                  </p>
+
+                  {visitForm.isIncident && (
+                    <div className="ml-8 space-y-4 p-4 bg-red-50 rounded-lg border border-red-200">
+                      <h4 className="font-semibold text-red-900 mb-3">Additional Incident Details</h4>
+                      
+                      <div className="grid grid-cols-3 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Incident Time *</label>
+                          <input
+                            type="time"
+                            value={visitForm.incidentTime}
+                            onChange={(e) => handleVisitFormChange('incidentTime', e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Incident Type *</label>
+                          <select
+                            value={visitForm.incidentType}
+                            onChange={(e) => handleVisitFormChange('incidentType', e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          >
+                            {incidentTypes.map(type => (
+                              <option key={type} value={type}>{type.replace(/_/g, ' ')}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Severity *</label>
+                          <select
+                            value={visitForm.severity}
+                            onChange={(e) => handleVisitFormChange('severity', e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          >
+                            {severityLevels.map(level => (
+                              <option key={level} value={level}>{level}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Incident Location *</label>
+                          <input
+                            type="text"
+                            value={visitForm.incidentLocation}
+                            onChange={(e) => handleVisitFormChange('incidentLocation', e.target.value)}
+                            placeholder="Specific location where incident occurred"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Activity at Time *</label>
+                          <input
+                            type="text"
+                            list="activities-list"
+                            value={visitForm.activityAtTime}
+                            onChange={(e) => handleVisitFormChange('activityAtTime', e.target.value)}
+                            placeholder="Select or type activity..."
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          />
+                          <datalist id="activities-list">
+                            {activities.map(activity => (
+                              <option key={activity} value={activity} />
+                            ))}
+                          </datalist>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Body Part Affected *</label>
+                          <input
+                            type="text"
+                            list="bodyparts-list"
+                            value={visitForm.bodyPartAffected}
+                            onChange={(e) => handleVisitFormChange('bodyPartAffected', e.target.value)}
+                            placeholder="Select or type body part..."
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          />
+                          <datalist id="bodyparts-list">
+                            {bodyParts.map(part => (
+                              <option key={part} value={part} />
+                            ))}
+                          </datalist>
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Type of Injury *</label>
+                          <input
+                            type="text"
+                            list="injuries-list"
+                            value={visitForm.injuryType}
+                            onChange={(e) => handleVisitFormChange('injuryType', e.target.value)}
+                            placeholder="Select or type injury type..."
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          />
+                          <datalist id="injuries-list">
+                            {injuryTypes.map(injury => (
+                              <option key={injury} value={injury} />
+                            ))}
+                          </datalist>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Incident Description *</label>
+                        <textarea
+                          value={visitForm.incidentDescription}
+                          onChange={(e) => handleVisitFormChange('incidentDescription', e.target.value)}
+                          rows={2}
+                          placeholder="Describe what happened..."
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Witnesses</label>
+                        <input
+                          type="text"
+                          value={visitForm.witnesses}
+                          onChange={(e) => handleVisitFormChange('witnesses', e.target.value)}
+                          placeholder="Names of witnesses"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Outcome *</label>
+                          <input
+                            type="text"
+                            list="outcomes-list"
+                            value={visitForm.disposition}
+                            onChange={(e) => handleVisitFormChange('disposition', e.target.value)}
+                            placeholder="Select or type outcome..."
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          />
+                          <datalist id="outcomes-list">
+                            {outcomes.map(outcome => (
+                              <option key={outcome} value={outcome} />
+                            ))}
+                          </datalist>
+                        </div>
+                        <div className="flex items-end">
+                          <label className="flex items-center space-x-2 pb-2">
+                            <input
+                              type="checkbox"
+                              checked={visitForm.photosTaken}
+                              onChange={(e) => handleVisitFormChange('photosTaken', e.target.checked)}
+                              className="w-4 h-4 text-red-600 border-gray-300 rounded"
+                            />
+                            <span className="text-sm font-medium text-gray-700">Photos Taken</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center space-x-3">
+                        <input
+                          type="checkbox"
+                          checked={visitForm.followUpRequired}
+                          onChange={(e) => handleVisitFormChange('followUpRequired', e.target.checked)}
+                          className="w-4 h-4 text-red-600 border-gray-300 rounded"
+                        />
+                        <label className="text-sm font-medium text-gray-700">Follow-up Required</label>
+                      </div>
+
+                      {visitForm.followUpRequired && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Follow-up Notes</label>
+                          <textarea
+                            value={visitForm.followUpNotes}
+                            onChange={(e) => handleVisitFormChange('followUpNotes', e.target.value)}
+                            rows={2}
+                            placeholder="What follow-up actions are needed..."
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex justify-end space-x-3 mt-6">
+                  <button
+                    onClick={() => { setShowVisitForm(false); setAutoFillMessage(''); }}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={addVisitRecord}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center space-x-2"
+                  >
+                    <Save size={18} />
+                    <span>Save Visit</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default ClinicManagementApp;
